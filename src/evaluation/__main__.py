@@ -1,6 +1,7 @@
 import argparse
 import json
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
@@ -21,6 +22,7 @@ from src.evaluation.metric import (
 from src.evaluation.visualize_html import build_report
 from src.models.architecture import build_model
 from src.models.tokenizer_utils import build_tokenizer, tokenize_batch
+from src.utils.config import repo_path
 
 
 class EvalTextDataset(Dataset):
@@ -119,13 +121,20 @@ def run_evaluation(config_path: str, checkpoint_path_arg: str | None) -> Path:
     if not ckpt_path.exists():
         raise FileNotFoundError(f"Không tìm thấy checkpoint: {ckpt_path}")
 
-    # Nếu checkpoint là results/runs/<ts>/best_model hoặc checkpoints/..., lưu output ngay tại run_dir đó
-    if ckpt_path.parent.name in {"best_model", "checkpoints"}:
-        run_dir = ckpt_path.parent.parent
-    elif ckpt_path.is_dir() and ckpt_path.name == "best_model":
+    # Chọn thư mục để ghi kết quả eval:
+    # - Checkpoint nằm trong results/runs/<ts>/best_model  -> ghi đè ngay vào <ts> đó
+    # - Ngược lại                                             -> tạo run mới results/runs/<ts>_eval
+    if ckpt_path.is_dir() and ckpt_path.name == "best_model":
         run_dir = ckpt_path.parent
+    elif ckpt_path.parent.name in {"best_model", "checkpoints"}:
+        run_dir = ckpt_path.parent.parent
     else:
         run_dir = ckpt_path.parent
+
+    if not (run_dir / "config.yaml").exists():
+        # Run mới: đặt trong results/runs/<timestamp>_eval cho đúng quy ước
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        run_dir = repo_path("results/runs") / f"{timestamp}_eval"
     run_dir.mkdir(parents=True, exist_ok=True)
 
     data_cfg = cfg["data"]

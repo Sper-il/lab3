@@ -1,7 +1,8 @@
 # HƯỚNG DẪN CHẠY — Dành cho thành viên tiếp theo
 
 > Đọc file này là đủ để **cài đặt, chạy thử, hiểu quy trình** mà không cần đào lại code.
-> Mục tiêu hiện tại: gói **G1 (Model)** và **G2 (Training)** đã xong. Gói tiếp theo: **G3 (Eval)**.
+> Trạng thái 2026-11-28: **G1 → G6 đã xong** (Model, Training, Eval, Visualize, Demo, Document).
+> Việc còn lại duy nhất: **train lại checkpoint đủ chất lượng** (gói G2b) — xem mục 9.
 
 ---
 
@@ -11,14 +12,33 @@
 # 1. Cài thư viện
 python -m pip install -r requirements.txt
 
-# 2. Kiểm tra Model (tokenize + forward shape)
+# 2. Chuẩn bị dữ liệu (EDA + làm sạch + tách splits)
+python -m src.data.run_eda
+
+# 3. Kiểm tra Model (tokenize + forward shape)
 python -m src.models.check
 
-# 3. Test
+# 4. Test
 python -m pytest tests/ -q
+
+# 5. Demo (nếu đã có checkpoint)
+python -m src.demo --checkpoint results/best_model
 ```
 
 Kết quả mong đợi: `TẤT CẢ CHECK PASS — 66.96M params, logits (4, 2), loss 0.7036`
+
+### ⚠️ Thông tin quan trọng về tốc độ trên CPU
+
+Đo thực tế trên máy lab (i7-1355U, 10 thread, AVX2, **không có GPU**):
+
+| Cấu hình | Tốc độ | 1 epoch trên 39.662 mẫu |
+|-----------|--------|--------------------------|
+| `max_length=256`, full fine-tune | ~1,0 mẫu/s | **~11 giờ** |
+| `max_length=256`, `--freeze` (chỉ head) | ~2,4 mẫu/s | ~4,5 giờ |
+| `max_length=128`, full fine-tune | ~2,0 mẫu/s | ~5,5 giờ |
+
+→ **3 epoch full ≈ 33 giờ** — không khả thi trong một buổi lab.
+→ Hãy dùng `--max-train-samples` + `--epochs` để chạy vừa sức máy, hoặc chạy nền qua đêm.
 
 ---
 
@@ -58,13 +78,15 @@ Kết quả mong đợi: `TẤT CẢ CHECK PASS — 66.96M params, logits (4, 2)
   ↓
 [G2] Training: Trainer + fine-tune     ✅ XONG  ← VỪA HOÀN THÀNH
   ↓
-[G3] Eval: accuracy/F1 + confusion     ⬜ TIẾP THEO (BẠN ĐANG Ở ĐÂY)
+[G3] Eval: accuracy/F1 + confusion     ✅ XONG
   ↓
-[G4] Visualize: report.html              ⬜
+[G4] Visualize: report.html              ✅ XONG
   ↓
-[G5] Demo: 1 lệnh                       ⬜
+[G5] Demo: 1 lệnh                       ✅ XONG
   ↓
-[G6] Document: README + AI_Usage        ⬜
+[G6] Document: README + AI_Usage        ✅ XONG
+  ↓
+[G2b] Train lại checkpoint đủ chất lượng  ⏳ ĐANG LÀM
 ```
 
 ---
@@ -525,7 +547,75 @@ forward+backward trên máy này — nên **ưu tiên giảm `max_length` xuốn
 | `docs/g1_model_progress.md` | Báo cáo kỹ thuật G1 |
 | `docs/AUDIT_LOG.md` | Nhật ký làm việc chi tiết + bằng chứng thực thi |
 | `docs/RUN_GUIDE.md` | **File này** — hướng dẫn chạy |
+| `docs/AI_Usage.md` | Hồ sơ 7 mục về cách dùng AI trong project |
+| `docs/CHANGELOG.md` | Phiên bản model / dataset / config |
 | `configs/model_config.yaml` | Tham số model |
+| `configs/train_config.yaml` | Tham số training |
+| `configs/eval_config.yaml` | Tham số eval + target |
 | `configs/data_config.yaml` | Tham số data |
 | `results/runs/g1-model/metrics.json` | Số liệu G1 |
 | `results/runs/g1-model/eval_quick.json` | Số liệu eval nhanh trên data thật |
+
+---
+
+## 11. Gói G2b — Train lại checkpoint (việc còn lại)
+
+### Vì sao cần train lại?
+
+Checkpoint `results/best_model/` do G2 tạo ra **chỉ mới được train 4 bước** trên 64 mẫu
+(lệnh `--estimate-time --benchmark-samples 64` — lệnh đo tốc độ, không phải lệnh train thật).
+Hệ quả: **classification head gần như ngẫu nhiên**, model dự đoán toàn bộ là NEGATIVE.
+
+Đánh giá thật trên 4.958 mẫu `test.csv` (2026-11-28):
+
+| Metric | Giá trị | Target | Kết luận |
+|--------|---------|--------|----------|
+| accuracy | 0,4982 | ≥ 0,85 | ❌ |
+| f1 | 0,0000 | ≥ 0,85 | ❌ |
+| recall (lớp POSITIVE) | 0,0000 | — | Model không dự đoán được lớp 1 |
+
+> **Bài học:** "Trainer chạy xong" ≠ "train thành công". Luôn kiểm chứng bằng metric trên `val`
+> trước khi dùng checkpoint cho đánh giá chính thức.
+
+### Lệnh train đã kiểm chứng hoạt động
+
+```bash
+# Nhanh (~25 phút) — kiểm chứng model học được, dùng để thử cấu hình
+python -m src.training --freeze freeze --max-train-samples 4000 --max-eval-samples 1000 \
+    --epochs 2 --batch-size 16 --run-name exp_freeze_4k
+# → Kết quả: accuracy 0,7740 | f1 0,7580  (loss 0,6411 → 0,6212)
+
+# Chất lượng cao hơn — full fine-tune trên subset lớn hơn
+python -m src.training --max-train-samples 8000 --max-eval-samples 1500 \
+    --epochs 2 --batch-size 16 --lr 3e-5 --run-name g2b-full_8k
+```
+
+### Sau khi train xong
+
+```bash
+# 1. Đánh giá trên test + sinh report.html tự động
+python -m src.evaluation --config configs/eval_config.yaml --checkpoint results/runs/<ts>/best_model
+
+# 2. Nếu đạt target, copy checkpoint sang vị trí mặc định
+copy results\runs\<ts>\best_model results\best_model
+
+# 3. Sinh lại report.html cho run
+python -m src.evaluation.visualize_html --run-dir results/runs/<ts>
+
+# 4. Cập nhật số liệu vào README mục 8 + progress_status.md
+```
+
+### Tham số CLI của `python -m src.training`
+
+| Tham số | Ý nghĩa |
+|---------|---------|
+| `--config` | File config (mặc định `configs/train_config.yaml`) |
+| `--epochs` | Ghi đè số epoch |
+| `--batch-size` | Ghi đè batch size |
+| `--lr` | Ghi đè learning rate |
+| `--max-train-samples` / `--max-eval-samples` | Cắt tập để chạy nhanh |
+| `--freeze {none,freeze,freeze_low}` | Đóng băng tham số để tiết kiệm thời gian CPU |
+| `--resume` | Tiếp tục train từ checkpoint |
+| `--run-name` | Tên tiền tố cho thư mục run |
+| `--overfit-check` | Sanity check: overfit 8 mẫu (loss phải → ~0) |
+| `--estimate-time` | Benchmark để ước lượng thời gian train full |

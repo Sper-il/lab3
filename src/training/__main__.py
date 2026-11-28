@@ -38,6 +38,12 @@ def parse_args(argv=None):
     p.add_argument("--max-eval-samples", type=int, default=None, help="Cắt tập eval theo số lượng mẫu")
     p.add_argument("--run-name", default=None, help="Tên tiền tố nhận diện run")
     p.add_argument(
+        "--freeze",
+        default=None,
+        choices=["none", "freeze", "freeze_low"],
+        help="Chiến lược đóng băng tham số: none (mặc định) | freeze (chỉ head) | freeze_low",
+    )
+    p.add_argument(
         "--overfit-check",
         action="store_true",
         help="Chạy sanity check overfit 1 batch nhỏ (bước 1 theo kế hoạch)",
@@ -116,6 +122,7 @@ def main(argv=None) -> int:
         batch_size=args.batch_size,
         lr=args.lr,
         run_name=args.run_name,
+        freeze_strategy=args.freeze,
     )
     return 0 if summary.get("status") == "COMPLETED" else 1
 

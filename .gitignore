@@ -28,6 +28,15 @@ results/runs/**/checkpoint*/
 *.bin
 *.safetensors
 
+# Checkpoint đã fine-tune (268 MB — vượt giới hạn git 100 MB/file).
+# Giữ lại config.json + tokenizer.json để người khác có thể load tokenizer.
+# Trọng số: xem docs/RUN_GUIDE.md mục 11 (cách train lại) hoặc dùng Git LFS.
+results/best_model/model.safetensors
+results/best_model/training_args.bin
+
+# Kết quả demo lớn
+results/demo/**/*.pt
+
 # Hệ điều hành / IDE
 .DS_Store
 Thumbs.db

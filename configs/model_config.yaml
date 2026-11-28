@@ -24,7 +24,8 @@ loss:
   name: cross_entropy       # torch.nn.CrossEntropyLoss
 
 paths:
-  splits_dir: data/data/splits   # vị trí splits thực tế trong repo hiện tại
+  # Vị trí splits trong repo hiện tại: `data/splits/{train,val,test}.csv`
+  splits_dir: data/splits
   train_file: train.csv
   val_file: val.csv
   test_file: test.csv

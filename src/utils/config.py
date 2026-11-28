@@ -31,7 +31,15 @@ def load_model_config(path: str = "configs/model_config.yaml") -> Dict[str, Any]
     """Đọc `configs/model_config.yaml` và gộp thêm đường dẫn splits đã resolve."""
     cfg = load_config(path)
     paths = cfg.get("paths", {})
-    splits_dir = repo_path(paths.get("splits_dir", "data/data/splits"))
+    splits_dir = repo_path(paths.get("splits_dir", "data/splits"))
+
+    # Một số phiên bản config cũ dùng `data/data/splits` (lồng 1 cấp) — tự sửa cho đúng.
+    if not splits_dir.exists():
+        for candidate in (repo_path("data/splits"), repo_path("data/data/splits")):
+            if candidate.exists():
+                splits_dir = candidate
+                break
+
     cfg["paths"] = {
         **paths,
         "splits_dir": str(splits_dir),

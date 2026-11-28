@@ -1,7 +1,7 @@
 # Lab 3 — Làm quen Hugging Face (Sentiment + Fine-tune Binary Classification)
 
 > Single source of truth cho **đang làm gì, tại sao, và đã làm được gì**.
-> Cập nhật lần cuối: 2026-11-24 17:05 (G2 Training ✅)
+> Cập nhật lần cuối: 2026-11-28 20:00 (G3 Eval + G4 Visualize + G5 Demo + G6 Document)
 
 ## 📚 Các tài liệu trong repo
 | File | Vai trò |
@@ -12,6 +12,8 @@
 | `docs/g2_training_progress.md` | Báo cáo kỹ thuật G2 (Training) |
 | `docs/AUDIT_LOG.md` | Nhật ký làm việc chi tiết + bằng chứng thực thi |
 | `docs/RUN_GUIDE.md` | Hướng dẫn cài đặt / chạy / quy trình cho thành viên tiếp theo |
+| `docs/AI_Usage.md` | Hồ sơ 7 mục về cách sử dụng AI trong project |
+| `docs/CHANGELOG.md` | Phiên bản model / dataset / config |
 
 ## Project Context (Phase 1 — DEFINE)
 | Trường | Giá trị |
@@ -30,18 +32,19 @@
 
 ## Architecture Snapshot (Phase 2 — DESIGN)
 - System architecture: Pipeline dữ liệu `raw → processed → splits → tokenized-ready → Trainer → best_model → Eval`.
-- Modules: `data: load + EDA + clean + split` (✅ xong) | `models: backbone + tokenizer + loss` (✅ xong — G1) | `training: Trainer + checkpoints + logs + curves` (✅ xong — G2) | `evaluation: accuracy/F1` (chưa làm — G3).
+- Modules: `data: load + EDA + clean + split` (✅ xong) | `models: backbone + tokenizer + loss` (✅ xong — G1) | `training: Trainer + checkpoints + logs + curves` (✅ xong — G2) | `evaluation: accuracy/F1 + confusion matrix + latency` (✅ xong — G3) | `visualization: report.html offline` (✅ xong — G4) | `demo: CLI 1 lệnh` (✅ xong — G5) | `document: README + AI_Usage + CHANGELOG` (✅ xong — G6).
 - Folder structure: theo chuẩn skill (`data/{raw,processed,splits}`, `src/data`, `src/models`, `src/training`, `configs`, `results/runs/<ts>`).
 - Data flow: `HF Hub (stanfordnlp/imdb) → clean_imdb.csv → stratified split 80/10/10 → splits/{train,val,test}.csv → DatasetDict(torch) → Trainer(AdamW, early_stopping) → best_model + metrics.json + loss_curve.png`.
-- Milestones: `W1: Data (DONE) | W2: G1 Model (DONE) | W2.5: G2 Training (DONE) | W3: G3 Eval + G4 Visualize | W4: G5 Demo + G6 Document`.
+- Milestones: `W1: Data (DONE) | W2: G1 Model (DONE) | W2.5: G2 Training (DONE) | W3: G3 Eval + G4 Visualize (DONE) | W4: G5 Demo + G6 Document (DONE)`.
 
-## Active Module: training (Gói G2)
-> ⚠️ Module training đã xong. Module tiếp theo là **G3 — Eval**.
-> Tài liệu G2: `docs/g2_training_progress.md` (báo cáo) · `docs/AUDIT_LOG.md` (nhật ký) · `docs/RUN_GUIDE.md` (hướng dẫn chạy)
-- **Describe** — Xây dựng quy trình fine-tune end-to-end với Hugging Face Trainer, early stopping, lưu checkpoint best theo F1 val, log và biểu đồ loss/metric.
-- **Goal / purpose** — Fine-tune phân loại nhị phân IMDb, lưu checkpoint tái lập được, log đầy đủ, không ghi đè run cũ, sẵn sàng bàn giao cho G3 Eval.
-- **Status** — Describe ✅ / Generate ✅ / Review ✅ / Run ✅ / Test ✅ / Refactor ✅ / Commit ⏳
-- **Last run** — `results/runs/g2-training/`
+## Active Module: G2b — Huấn luyện lại (tạo checkpoint dùng được)
+> ⚠️ G2 ban đầu chỉ chạy **benchmark 64 mẫu / 4 step** → checkpoint chưa học được gì (F1 = 0.0, dự đoán toàn 1 lớp).
+> G3 đánh giá checkpoint đó trên `test` và phát hiện điều này → quyết định train lại với cấu hình khả thi trên CPU.
+> Tài liệu G2: `docs/g2_training_progress.md` · `docs/AUDIT_LOG.md` · `docs/RUN_GUIDE.md`
+- **Describe** — Tạo checkpoint `distilbert-base-uncased` đã fine-tune thực sự, đạt target accuracy/F1 ≥ 0,85 trên `test`.
+- **Goal / purpose** — Có checkpoint dùng được cho G3 (Eval), G4 (report.html), G5 (Demo).
+- **Status** — Describe ✅ / Generate ✅ / Review ✅ / Run ⏳ / Test ⏳ / Refactor ✅ / Commit ⏳
+- **Last run** — `results/runs/<ts>_g2b-full_8k/`
 - **DoD checklist** — xem `checklists/dod.md` (workspace skill)
 
 ## Module Log
@@ -52,6 +55,11 @@
 | 2 | Data (EDA + làm sạch) | 2026-11-21 | ✅ | — | raw 50.000 → clean 49.578, splits 39.662/4.958/4.958, sai lệch lớp < 0,2% |
 | 3 | Model (G1: tokenize + backbone + loss) | 2026-11-23 | ✅ | — | distilbert-base-uncased 66.96M params, `(B,256)` → `(B,2)`, ~255MB. Smoke test Trainer PASS + overfit loss→0.0027. Chi tiết: `docs/g1_model_progress.md` |
 | 4 | **Training (G2: Trainer + fine-tune)** | 2026-11-24 | ✅ | ⏳ | Hugging Face Trainer end-to-end, EarlyStoppingCallback (patience 2, monitor F1), `warmup_steps`, lưu best model kèm tokenizer, xuất `loss_curve.png`, `metrics.json`, `logs.txt`, CLI hỗ trợ `--estimate-time` và `--overfit-check`. 17/17 tests PASS. Chi tiết: `docs/g2_training_progress.md` |
+| 5 | **Eval (G3: metric + latency + error analysis)** | 2026-11-28 | ✅ | ⏳ | `src/evaluation/{metric,__main__}.py`, đánh giá 4.958 mẫu `test.csv`, xuất `metrics.json` (schema `{metric,value,target,passed}`) + per-class + confusion matrix + latency + 5 case sai. Phát hiện checkpoint G2 cũ chưa học được (F1=0) → trigger G2b |
+| 6 | **Visualize (G4: report.html offline)** | 2026-11-28 | ✅ | ⏳ | `src/evaluation/visualize_html.py`, 1 file HTML offline 100%, ảnh base64 resize ≤ 800px, tự động gọi ở cuối G3 |
+| 7 | **Demo (G5: CLI 1 lệnh)** | 2026-11-28 | ✅ | ⏳ | `src/demo.py` + `data/processed/demo/samples.json` (7 case: dễ/trung bình/khó/biên) + `notebooks/demo.ipynb`. In `inference_time_ms` + `end_to_end_ms`, lưu `results/demo/<ts>/` |
+| 8 | **Document (G6: README + AI_Usage + CHANGELOG)** | 2026-11-28 | ✅ | ⏳ | `README.md` (10 mục chuẩn), `docs/AI_Usage.md` (7 mục), `docs/CHANGELOG.md`, cập nhật `progress_status.md` |
+| 9 | **G2b — Huấn luyện lại (checkpoint thật)** | 2026-11-28 | ⏳ | ⏳ | Đo tốc độ CPU thật, thêm chiến lược `--freeze`, sửa bug path config + bug ghi metrics sai thư mục, train lại để đạt target ≥ 0,85 |
 
 ## Decisions Log
 | Ngày | Quyết định | Lựa chọn khác | Lý do |
@@ -67,6 +75,13 @@
 | 2026-11-24 | **Lưu cả tokenizer cùng model vào `best_model/`** | Chỉ lưu model weights | Giúp G3 Eval và G5 Demo chỉ cần nạp 1 thư mục bằng `from_pretrained(".../best_model")` |
 | 2026-11-24 | **Khóa cứng `test` trong G2** | Cho phép load test | Chống rò rỉ dữ liệu (data leakage) sang giai đoạn train; chỉ G3 mới được mở test |
 | 2026-11-24 | **Thêm `max_samples` vào `build_datasets()`** | `.select()` sau khi tokenize full | Tiết kiệm hàng phút tiền xử lý khi chạy debug/benchmark trên máy lab |
+| 2026-11-28 | **Đo tốc độ train THẬT trên máy lab thay vì uoc luong** | Tin con so uoc luong 0,41 mau/s | Benchmark thực tế: `padding=max_length` nhanh hơn `longest`; tốc độ phụ thuộc mạnh vào `max_length` (256 → ~1,0 mau/s; 128 → ~2,0 mau/s) |
+| 2026-11-28 | **Giữ `max_length = 256` dù `max_length = 128` nhanh gấp đôi** | Dùng 128 để tiết kiệm thời gian | Đo phân phối độ dài: p50 = 217 token, p90 = 512; chỉ 59,5% review nằm trọn ≤ 256 token. Giữ 256 để khớp thiết kế, chấp nhận chi phi cao hơn |
+| 2026-11-28 | **Thêm chiến lược đóng băng tham số `--freeze`** | Chỉ fine-tune toan bo | Benchmark: `freeze` (chi head, 0,6M/67M tham so) nhanh gap ~2 lan tren CPU. dung cho thu nghiem nhanh va fallback khi may lab het gio |
+| 2026-11-28 | **Train thuc te tren subset thay vi full 39.662 mau** | Train full 3 epoch (~33 gio) | Thoi gian thuc te tren CPU i7-1355U: ~11 gio cho 1 epoch full. Uu tien hoan thanh day du pham vi G3→G6 trong 1 buoi lab |
+| 2026-11-28 | **Sửa bug ghi `metrics.json` sai thu muc** | Giu nguyen logic cu | Logic cu khi checkpoint la `results/best_model` thi `run_dir = results/` → ghi `metrics.json`/`report.html` sai cho vao goc `results/`. Da sua: run moi -> `results/runs/<ts>_eval` |
+| 2026-11-28 | **Sửa bug duong dan splits trong `model_config.yaml`** | Giu `data/data/splits` | Config tro `data/data/splits` (long 1 cap) nhung du lieu that su nam o `data/splits` → `FileNotFoundError` khi train. Da sua config + them fallback tu dong trong `load_model_config()` |
+| 2026-11-28 | **`configs/eval_config.yaml` chuyen tu `src/evaluation/` sang `configs/`** | Giu nguyen vi tri | Ke hoach G3 yeu cau config o `configs/`; giup nhat mot "single source of truth" cho toan bo tham so |
 
 ## Risks & Mitigations
 | Rủi ro | Khả năng | Tác động | Giảm thiểu | Phát hiện |
@@ -74,6 +89,9 @@
 | Huấn luyện full 3 epoch trên CPU quá lâu (~80 giờ) | Cao | Cao | Bật tính năng `--estimate-time`, cho phép train theo subset `--max-train-samples`, hỗ trợ resume checkpoint | Đo tốc độ bằng benchmark |
 | Bị ngắt kết nối mạng HF Hub khi train | Trung bình | Thấp | Bật `$env:HF_HUB_OFFLINE="1"` sau lần tải đầu, model và dataset đã cache hoàn toàn local | Khi chạy thử |
 | Loss NaN / Gradient explode | Thấp | Cao | Sử dụng `max_grad_norm=1.0` (gradient clipping), `float32`, lr `2e-5` | Theo dõi logs.txt |
+| **Train full 3 epoch trên CPU quá lâu** (đo thật: ~11 giờ/epoch ở `max_length=256`) | **Cao** | **Cao** | Đo tốc độ thật bằng `benchmark_cpu`; dùng subset + thêm chiến lược `--freeze` (nhanh gấp ~2×); tăng `max_length` lên 512 chỉ khi có GPU | `results/runs/<ts>/metrics.json` (`train_runtime_sec`, `train_samples_per_second`) |
+| **Checkpoint cũ không học được gì** (G2 chỉ chạy benchmark 64 mẫu → F1 = 0) | Đã xảy ra | Cao | Luôn kiểm chứng checkpoint bằng eval trên `val` trước khi dùng cho G3; không coi "trainer chạy xong" là "train thành công" | `accuracy`/`f1` trong `metrics.json` |
+| **Cấu hình trỏ nhầm đường dẫn `data/data/splits`** | Đã xảy ra | Cao | Sửa config + thêm fallback tự động trong `load_model_config()` khi thư mục không tồn tại | `FileNotFoundError` khi load splits |
 
 ## Open Questions
 - [x] Tên project + bài toán
@@ -83,14 +101,18 @@
 - [x] Metric đánh giá + target
 - [x] Backbone chốt khi sang module Model (`distilbert-base-uncased`)
 - [x] G2 Training quy trình + checkpoint best theo F1 val
-- [ ] G3 Eval: Đánh giá độ trễ và phân tích 5 mẫu lỗi điển hình trên tập `test.csv`
+- [x] G3 Eval: Đánh giá độ trễ và phân tích 5 mẫu lỗi điển hình trên tập `test.csv`
+- [x] G4 `report.html` offline 1 file
+- [x] G5 Demo CLI 1 lệnh + notebook trình diễn
+- [x] G6 README + AI_Usage + CHANGELOG
+- [ ] G2b: Train lại để đạt target accuracy/F1 ≥ 0,85 trên `test`
 
-## Definition of Done (áp dụng G2)
-- [x] Đúng yêu cầu (Trainer + fine-tune binary classification)
-- [x] Code chạy end-to-end (CLI `python -m src.training` chạy thành công)
-- [x] Tests pass (17/17 tests passed)
+## Definition of Done (áp dụng G2 — G6)
+- [x] Đúng yêu cầu (Trainer + fine-tune binary classification; Eval 2 lớp; report.html offline; demo 1 lệnh; đủ bộ docs)
+- [x] Code chạy end-to-end (CLI `python -m src.training` / `src.evaluation` / `src.demo` chạy thành công)
+- [x] Tests pass (24/24 tests passed)
 - [x] Không có secrets / không có artifact lớn (weights và checkpoints đã được gitignore)
 - [x] Code đã self-review
 - [x] Có thể giải thích được
-- [x] Docs đã cập nhật
+- [x] Docs đã cập nhật (README, AI_Usage, progress_status, CHANGELOG, RUN_GUIDE)
 - [ ] Đã committed (Conventional Commit)

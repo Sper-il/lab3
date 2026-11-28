@@ -1,0 +1,51 @@
+{
+  "description": "Bo du lieu mau cho demo G5. Moi case co tieu de dai va do kho khac nhau de minh hoa gioi han cua mo hinh.",
+  "label_names": {
+    "0": "NEGATIVE",
+    "1": "POSITIVE"
+  },
+  "samples": [
+    {
+      "id": "easy_positive",
+      "text": "I loved this movie, it was fantastic!",
+      "expected_label": 1,
+      "note": "Case de: sentiment explicit, tu cuc bo, mo hinh phai doan dung."
+    },
+    {
+      "id": "easy_negative",
+      "text": "This was a complete waste of time. Terrible acting and a boring script.",
+      "expected_label": 0,
+      "note": "Case de: sentiment explicit o muc do manh nhat."
+    },
+    {
+      "id": "easy_mixed_positive",
+      "text": "The plot was slow at first, but the acting and the ending were absolutely brilliant. I would watch it again.",
+      "expected_label": 1,
+      "note": "Case trung binh: co ca o khuc va thanh phan, nhanh chong nganh phai."
+    },
+    {
+      "id": "hard_sarcasm",
+      "text": "What a brilliant idea to make a two hour movie out of a ten minute story. The director clearly won an award for effort.",
+      "expected_label": 0,
+      "note": "Case kho: sarcasm. Toan tu nghia duong tich cuc nhung thai do la chinh khuc."
+    },
+    {
+      "id": "hard_double_negation",
+      "text": "It is not that I dislike the film; it is that I could not sit through it even once.",
+      "expected_label": 0,
+      "note": "Case kho: phu dinh kep. Mot mo hinh dung thong thuong se doan sai."
+    },
+    {
+      "id": "edge_neutral",
+      "text": "The movie came out on Blu-ray in 1994 and has a running time of 118 minutes.",
+      "expected_label": null,
+      "note": "Case bien: van ban trung tinh, khong co sentiment -> khong co nhan dat, dung de minh hoa han chuc nhi phan loai."
+    },
+    {
+      "id": "edge_very_long",
+      "text": "I went to see this film on opening night with a couple of friends who had been talking about it for weeks. We had read the reviews, we had seen the poster, and we had even bought tickets in advance, which in hindsight turned out to be a decision we would come to regret for the rest of the evening. The theater was packed, the popcorn was cold, and the projector behind us kept making a strange clicking sound that nobody could explain. When the lights finally went down, the first thing I noticed was how quiet the room became, and how quickly that quiet turned into the kind of attention that is usually reserved for the opening scene of a film everyone is genuinely excited about. The director took his time, letting the camera drift across the streets of a small coastal town in the middle of winter, and for a while I thought it might actually work. Then the title card appeared, and something in the room shifted almost imperceptibly, the way a crowd shifts when it senses that the evening is not going to go the way it was advertised to go. By the time the first real conversation between the two main characters happened, I had already started checking my watch, and by the time the second one happened, my friends had begun to talk among themselves about dinner plans. The plot that followed was not terrible exactly, but it was thin, and it relied on a series of coincidences that no reasonable director would have allowed if anyone had been paying attention during the script meeting. The performances were fine in the way that background actors in television commercials are fine, professional and forgettable. The score tried very hard to tell us how to feel, and the movie, sensing that nobody else was going to do the job, tried even harder. Toward the end there is a scene that I genuinely think was intended to be the emotional climax of the film, and it does contain one genuinely lovely exchange between two characters who have spent most of the runtime arguing about something they never quite finish arguing about. I will admit that I felt something in that scene. But it was not enough to rescue two hours of my evening, and I would not recommend paying full price to see it. If you are curious enough to watch it because you have seen the trailer and the trailer did look promising, then fine, but go in knowing that the trailer is a better ninety seconds than the movie is a feature. My rating is two stars out of ten, and I have given a lot of movies that one star.",
+      "expected_label": 0,
+      "note": "Case bien: review rat dai (>> 256 token) se bi cat, phan ket luan quan trong co the nam ngoai context model nhin thay."
+    }
+  ]
+}

@@ -59,6 +59,44 @@ class LoggingTrackerCallback(TrainerCallback):
             self._append_log(msg)
 
 
+def apply_freezing(model, strategy: str) -> Dict[str, Any]:
+    """Đóng băng tham số theo chiến lược để tiết kiệm thời gian train trên CPU.
+
+    Chiến lược:
+        - ``none``     : fine-tune toàn bộ (mặc định, chất lượng cao nhất).
+        - ``freeze``   : đóng băng encoder, chỉ train classification head
+                         (0,6M / 67M tham số) — nhanh gấp ~2× trên CPU lab.
+        - ``freeze_low``: đóng băng 3 layer đầu, train 3 layer cuối + head.
+
+    Returns:
+        dict thống kê số tham số train được / đóng băng.
+    """
+    strategy = (strategy or "none").lower()
+    total = sum(p.numel() for p in model.parameters())
+
+    if strategy == "freeze":
+        for param in model.distilbert.parameters():
+            param.requires_grad = False
+    elif strategy == "freeze_low":
+        layers = model.distilbert.transformer.layer
+        for layer in layers[:3]:
+            for param in layer.parameters():
+                param.requires_grad = False
+    elif strategy != "none":
+        raise ValueError(
+            f"Chiến lược đóng băng không hợp lệ: {strategy}. Chọn: none | freeze | freeze_low"
+        )
+
+    trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    print(f"    Đóng băng: {strategy} | trainable {trainable:,} / {total:,} tham số")
+    return {
+        "strategy": strategy,
+        "trainable_params": int(trainable),
+        "total_params": int(total),
+        "frozen_params": int(total - trainable),
+    }
+
+
 def build_training_args(
     train_cfg: Dict[str, Any],
     run_dir: Path,
@@ -104,6 +142,7 @@ def train_model(
     lr: Optional[float] = None,
     run_name: Optional[str] = None,
     save_plots: bool = True,
+    freeze_strategy: Optional[str] = None,
 ) -> Tuple[Trainer, Path, Dict[str, Any]]:
     """Hàm huấn luyện end-to-end cho Gói G2.
 
@@ -144,6 +183,12 @@ def train_model(
     tokenizer, tok_name = build_tokenizer(model_cfg)
     model, effective_model_name = build_model(model_cfg)
     print(f"    Backbone: {effective_model_name} ({tok_name})")
+
+    # 1b. Đóng băng tham số (tùy chọn) để tối ưu tốc độ trên CPU
+    freeze_info = apply_freezing(
+        model,
+        freeze_strategy or train_cfg.get("training", {}).get("freeze_strategy", "none"),
+    )
 
     # 2. Load Dataset (Khóa split test, chỉ nạp train & val)
     print("\n[2] Nạp dữ liệu splits (train & val)...")
@@ -236,6 +281,7 @@ def train_model(
         "run_id": run_id,
         "timestamp": timestamp,
         "backbone": effective_model_name,
+        "freeze_strategy": freeze_info,
         "num_epochs": float(targs.num_train_epochs),
         "batch_size": int(targs.per_device_train_batch_size),
         "learning_rate": float(targs.learning_rate),
