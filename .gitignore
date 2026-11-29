@@ -6,18 +6,13 @@ __pycache__/
 venv/
 
 # Dữ liệu lớn (tái tạo bằng python -m src.data.run_eda)
-data/data/processed/clean_imdb.csv
-data/data/splits/train.csv
-data/data/splits/val.csv
-data/data/splits/test.csv
-data/data/raw/imdb_raw_sample.csv
 data/processed/clean_imdb.csv
 data/splits/train.csv
 data/splits/val.csv
 data/splits/test.csv
 data/raw/imdb_raw_sample.csv
 
-# Kết quả chạy (giữ metrics + plots nhẹ)
+# Kết quả chạy (giữ metrics + plots nhẹ, bỏ checkpoint nặng)
 results/runs/**/checkpoints/
 
 # Model checkpoints
@@ -41,3 +36,6 @@ results/demo/**/*.pt
 .DS_Store
 Thumbs.db
 .cursor/projects/
+
+# Workspace config của Cursor (không thuộc project)
+.cursor/

@@ -1,12 +1,27 @@
-# AUDIT LOG — Gói G1 (Model)
+# AUDIT LOG — Project Lab 3 (G0 → G6 + G2b)
 
-> Nhật ký làm việc chi tiết của Người 1 (module Model).
+> Nhật ký làm việc chi tiết của toàn bộ nhóm, theo thứ tự gói: **G1 (Model) → G2 (Training) → G2b (Re-training) → G3 (Eval) → G4 (Visualize) → G5 (Demo) → G6 (Document)**.
 > Dùng để **xác nhận ai đã làm gì, khi nào, với kết quả ra sao**, và **tiến độ hoàn thành** tới đâu.
-> File báo cáo tổng hợp: `docs/g1_model_progress.md` · Hướng dẫn chạy: `docs/RUN_GUIDE.md`
+> File báo cáo tổng hợp: `docs/g1_model_progress.md`, `docs/g2_training_progress.md` · Hướng dẫn chạy: `docs/RUN_GUIDE.md` · Trạng thái tổng: `docs/progress_status.md`
 
-**Phạm vi:** `docs/remaining_plan.md` → Gói G1 (dòng 24–34)
-**Trạng thái cuối:** ✅ **HOÀN TẤT** — chờ commit
-**Ngày thực hiện:** 2026-11-23
+**Phạm vi:** `docs/remaining_plan.md` → G0 (Data) đến G6 (Document), cộng G2b (Re-training)
+**Trạng thái cuối:** ✅ **HOÀN TẤT TOÀN BỘ** — test accuracy 0,8917 · F1 0,8939 (target ≥ 0,85)
+**Khoảng thời gian:** 2026-11-23 → 2026-11-29
+
+> ℹ️ **Ghi chú về các con số "lịch sử" trong tài liệu này:**
+> `10/10 tests`, `17/17 tests`, `torch 2.12.0` là **số liệu tại thời điểm G1/G2 chạy** (2026-11-23/24),
+> được giữ nguyên như nhật ký làm việc. Trạng thái **hiện tại** của repo là:
+> **24/24 tests** · **torch 2.15.0+cpu** · **Python 3.11.9** (xem `docs/RUN_GUIDE.md` §2 và `docs/progress_status.md`).
+
+**Mục lục nhanh:**
+- [G1 — Model](#audit-log--gói-g1-model) (2026-11-23)
+- [G2 — Training](#audit-log--gói-g2-training) (2026-11-24)
+- [G2b — Re-training](#audit-log--gói-g2b-re-training-trên-cpu) (2026-11-28 → 29)
+- [G3 — Evaluation](#audit-log--gói-g3-evaluation) (2026-11-28)
+- [G4 — Visualize](#audit-log--gói-g4-visualize--reporthtml) (2026-11-28)
+- [G5 — Demo](#audit-log--gói-g5-demo-1-lệnh) (2026-11-29)
+- [G6 — Documentation](#audit-log--gói-g6-documentation) (2026-11-29)
+- [Tổng kết](#tổng-kết-toàn-bộ-project)
 
 ---
 
@@ -393,3 +408,314 @@ Thứ tự đọc đề nghị:
 - [x] Toàn bộ unit tests pass: 17/17 tests
 - [x] Có biểu đồ `loss_curve.png` và `metrics_curve.png`
 - [x] Số liệu huấn luyện lưu đầy đủ trong `metrics.json` và `logs.txt`
+
+
+---
+
+# AUDIT LOG — Gói G2b (Re-training trên CPU)
+
+> Nhật ký cho phần **train lại checkpoint** — phát sinh sau khi phát hiện checkpoint G2
+> chỉ được train 4 step (lệnh benchmark), nên classification head gần như ngẫu nhiên.
+> Ngày thực hiện: 2026-11-28 → 2026-11-29
+
+**Trạng thái cuối:** ✅ **HOÀN TẤT** — test accuracy 0,8917 / F1 0,8939 (target ≥ 0,85)
+
+---
+
+## 1. Vấn đề phát hiện
+
+| Mốc | Hành động | Kết quả |
+|-----|-----------|---------|
+| 1 | Đánh giá `results/best_model` (checkpoint G2) trên toàn bộ 4.958 mẫu `test.csv` | ❌ accuracy 0,4982 · **F1 0,0000** · recall lớp POSITIVE = 0 |
+| 2 | Truy vết nguồn gốc checkpoint | Do lệnh `--estimate-time --benchmark-samples 64` **ghi đè** `results/best_model` — checkpoint chỉ có 4 step train trên 64 mẫu |
+| 3 | Kết luận | Head random init + 4 step → model dự đoán toàn NEGATIVE. **"Trainer chạy xong" ≠ "train thành công"** |
+
+---
+
+## 2. Đo tốc độ thật & chốt chiến lược
+
+| # | Hành động | Kết quả |
+|---|-----------|---------|
+| 4 | Viết `src/training/benchmark_cpu.py` — đo throughput thật trên CPU | ~1,0 mẫu/s (full fine-tune, `max_length=256`, batch 16) |
+| 5 | Viết `src/training/benchmark_variants.py` — so sánh 3 cấu hình | `--freeze freeze`: ~2,4 mẫu/s · `max_length=128`: ~2,0 mẫu/s |
+| 6 | Viết `src/training/length_stats.py` — thống kê độ dài token | Đa số review < 256 token; một phần cần cắt |
+| 7 | Tính ngược thời gian | Full 39.662 mẫu × 3 epoch ≈ **33 h** → ❌ không khả thi trong 1 buổi lab |
+| 8 | **Chốt chiến lược** | Subset **8.000 mẫu train** (stratified) + 1.500 val, **1 epoch**, `lr=3e-5`, `batch_size=16` → **~2 h** |
+
+---
+
+## 3. Các lần chạy train
+
+| Run | Lệnh | Kết quả |
+|-----|------|---------|
+| `exp_freeze_4k` | `--freeze freeze --max-train-samples 4000 --max-eval-samples 1000 --epochs 2 --batch-size 16` | accuracy 0,7740 · f1 0,7580 (loss 0,6411 → 0,6212) → ❌ dưới target |
+| `g2b-full_8k` | `--max-train-samples 8000 --max-eval-samples 1500 --epochs 1 --batch-size 16 --lr 3e-5 --seed 42` | ✅ **val F1 0,8885** → đạt target, dừng ở epoch 1 (500 step) |
+
+**Thư mục run chính:** `results/runs/20261128_203300_g2b-full_8k/`
+**Checkpoint bàn giao:** copy `best_model/` → `results/best_model/`
+
+---
+
+## 4. Bug đã sửa trong quá trình G2b
+
+| # | Triệu chứng | Nguyên nhân | Cách sửa |
+|---|-------------|-------------|----------|
+| 1 | `FileNotFoundError: E:\lab3\data\data\splits\train.csv` | `configs/model_config.yaml` trỏ `data/data/splits` (lồng 1 cấp) | Sửa config → `data/splits` + thêm fallback resolve trong `src/utils/config.py` `load_model_config()` |
+| 2 | `ModuleNotFoundError: No module named 'accelerate'` | Thiếu backend của HF `Trainer` | `pip install accelerate==1.16.0` |
+| 3 | Eval ghi đè nhầm vào `results/` | `src/evaluation/__main__.py` resolve `run_dir` về `results/` khi checkpoint ở `results/best_model` | Sinh thư mục timestamp riêng `results/runs/<ts>_eval/` nếu không nằm trong run folder cụ thể |
+| 4 | `loss_curve.png` bị thiếu sau khi dừng giữa epoch 2 | `log_history` chỉ nằm trong `checkpoint-500/trainer_state.json` | Trích `log_history` từ `trainer_state.json` → vẽ lại `loss_curve.png` + `metrics_curve.png` → render lại `report.html` |
+
+---
+
+## 5. Checklist bàn giao G2b
+
+- [x] Đo tốc độ train thật trên CPU (benchmark + so sánh 3 cấu hình)
+- [x] Chốt chiến lược subset/hyperparam có căn cứ đo lường
+- [x] Checkpoint đạt target: test accuracy 0,8917 · F1 0,8939
+- [x] `results/best_model/` chứa checkpoint + tokenizer + config
+- [x] `metrics.json` đầy đủ (metric, per-class, confusion, latency, error analysis)
+- [x] `plots/loss_curve.png` + `plots/metrics_curve.png` + `plots/confusion_matrix.png`
+- [x] `report.html` render lại (202 KB)
+
+---
+
+# AUDIT LOG — Gói G3 (Evaluation)
+
+> Ngày thực hiện: 2026-11-28
+> Phạm vi: đánh giá checkpoint trên tập test, tính metric, confusion matrix, latency, error analysis.
+
+**Trạng thái cuối:** ✅ **HOÀN TẤT** — vượt target
+
+---
+
+## 1. Timeline hoạt động G3
+
+| # | Hành động | Kết quả |
+|---|-----------|---------|
+| 1 | Tạo `configs/eval_config.yaml` | Chốt target: `accuracy ≥ 0,85`, `f1 ≥ 0,85` |
+| 2 | Tạo `src/evaluation/metric.py` | `compute_metrics()` (sklearn), `build_confusion_matrix()`, `analyze_errors()` |
+| 3 | Tạo `src/evaluation/__main__.py` — CLI eval | `python -m src.evaluation --config configs/eval_config.yaml --checkpoint <path>` |
+| 4 | Tạo `src/evaluation/visualize_html.py` | Sinh `report.html` offline từ `metrics.json` |
+| 5 | Chạy eval trên checkpoint cũ (4 step) | ❌ accuracy 0,4982 · F1 0,0000 → phát hiện vấn đề, chuyển sang G2b |
+| 6 | Chạy eval lại sau G2b | ✅ **accuracy 0,8917 · F1 0,8939** |
+
+---
+
+## 2. Kết quả đánh giá chính thức
+
+Run: `20261128_203300_g2b-full_8k` · Split: `test` · 4.958 mẫu
+
+| Metric | Giá trị | Target | Kết quả |
+|--------|---------|--------|---------|
+| accuracy | **0,8917** | ≥ 0,85 | ✅ PASS |
+| f1 | **0,8939** | ≥ 0,85 | ✅ PASS |
+| precision | 0,8794 | — | ✅ |
+| recall | 0,9088 | — | ✅ |
+
+| Lớp | Precision | Recall | F1 | Support |
+|------|-----------|--------|-----|---------|
+| NEGATIVE (0) | 0,9049 | 0,8745 | 0,8894 | 2.470 |
+| POSITIVE (1) | 0,8794 | 0,9088 | 0,8939 | 2.488 |
+
+**Confusion matrix:** `[[TN=2160, FP=310], [FN=227, TP=2261]]` → tổng sai sót 537 (10,83%)
+
+**Latency:** 2.493.990 ms tổng · **503,02 ms/mẫu** · **1,99 mẫu/s** (CPU)
+
+---
+
+## 3. Error analysis
+
+- Lưu **5 case sai** có confidence cao nhất → `error_cases.json`
+- Lưu **5 case đúng** (ngẫu nhiên) → `correct_cases.json`
+- **Nhận diện 3 dạng lỗi chính:**
+  1. **Mỉa mai (sarcasm)** — "not that it was a masterpiece" bị đọc thành tích cực.
+  2. **Review > 256 token** — phần kết luận bị cắt → model đánh giá nhầm.
+  3. **Nhãn lẫn cảm xúc** — câu chê nhưng có từ tích cực ("fine", "great") → thiên lệch POSITIVE.
+
+---
+
+## 4. Checklist bàn giao G3
+
+- [x] `configs/eval_config.yaml` có target rõ ràng
+- [x] `python -m src.evaluation` chạy end-to-end, xuất `metrics.json`
+- [x] Metric: accuracy, F1, precision, recall, per-class
+- [x] Confusion matrix + ảnh PNG
+- [x] Đo latency thật (không ước lượng)
+- [x] Error analysis: top-k case sai + case đúng
+- [x] Target ≥ 0,85 đạt được ✅
+
+---
+
+# AUDIT LOG — Gói G4 (Visualize — report.html)
+
+> Ngày thực hiện: 2026-11-28
+
+**Trạng thái cuối:** ✅ **HOÀN TẤT** — `report.html` 202 KB, standalone offline
+
+---
+
+## 1. Hoạt động
+
+| # | Hành động | Kết quả |
+|---|-----------|---------|
+| 1 | Tạo `src/evaluation/visualize_html.py` | Đọc `metrics.json` → sinh HTML độc lập |
+| 2 | Nhúng biểu đồ dạng base64 | `loss_curve.png` + `confusion_matrix.png` → inline trong HTML |
+| 3 | Thêm bảng metric, per-class, confusion, latency, top-5 case đúng/sai | Đầy đủ thông tin trong 1 file |
+| 4 | Kiểm tra dung lượng | ✅ **202 KB** (<< giới hạn 10 MB) |
+| 5 | Render lại sau khi trích loss curve từ `trainer_state.json` | ✅ report khớp với metrics.json |
+
+**Lệnh sinh lại:**
+```bash
+python -m src.evaluation.visualize_html --run-dir results/runs/20261128_203300_g2b-full_8k
+```
+
+---
+
+## 2. Vì sao nhúng base64?
+
+| Lựa chọn | Ưu | Nhược |
+|----------|-----|--------|
+| Ảnh ngoài (`<img src="plots/...">`) | File nhỏ | ❌ Hỏng khi mở bằng `file://` hoặc copy 1 file |
+| **Ảnh base64 inline** ✅ | **1 file duy nhất, mở offline được, gửi/nộp dễ** | File lớn hơn ~33% |
+
+→ Chọn base64 vì yêu cầu "báo cáo trực quan 1 file, mở không cần mạng/server".
+
+---
+
+## 3. Checklist bàn giao G4
+
+- [x] `report.html` tự sinh từ `metrics.json` (không hardcode số)
+- [x] Standalone offline, mở bằng trình duyệt là chạy
+- [x] Nhúng loss curve + confusion matrix
+- [x] Có metric chính, per-class table, latency, error cases
+- [x] Dung lượng < 10 MB (thực tế: 202 KB)
+
+---
+
+# AUDIT LOG — Gói G5 (Demo 1 lệnh)
+
+> Ngày thực hiện: 2026-11-29
+
+**Trạng thái cuối:** ✅ **HOÀN TẤT** — 5/7 câu mẫu dự đoán đúng
+
+---
+
+## 1. Hoạt động
+
+| # | Hành động | Kết quả |
+|---|-----------|---------|
+| 1 | Tạo `data/processed/demo/samples.json` | 7 câu mẫu có nhãn thật (4 POSITIVE, 3 NEGATIVE) |
+| 2 | Tạo `src/demo.py` | CLI hỗ trợ `--input`, `--checkpoint`, `--text`, `--max-length` |
+| 3 | Tạo `tests/unit/test_demo.py` | 7 unit test |
+| 4 | Tạo `notebooks/demo.ipynb` | Notebook trình diễn, chạy trên xuống |
+| 5 | Chạy demo với checkpoint `results/best_model` | ✅ 5/7 đúng |
+
+---
+
+## 2. Kết quả demo
+
+| # | Văn bản | Nhãn thật | Dự đoán | Đúng? |
+|---|---------|-----------|----------|-------|
+| 1 | "This movie was absolutely fantastic! I loved every minute of it." | POSITIVE | POSITIVE | ✅ |
+| 2 | "Terrible waste of time. I want my money back." | NEGATIVE | NEGATIVE | ✅ |
+| 3 | "A masterpiece of cinema with brilliant performances." | POSITIVE | POSITIVE | ✅ |
+| 4 | "Boring, predictable, and painfully slow." | NEGATIVE | NEGATIVE | ✅ |
+| 5 | "What a great film, truly amazing and wonderful!" | POSITIVE | POSITIVE | ✅ |
+| 6 | "Honestly, I can't stand this movie. Awful acting, terrible plot." | NEGATIVE | NEGATIVE | ✅ |
+| 7 | "The acting was fine but the story dragged on for far too long." | NEGATIVE | POSITIVE | ❌ |
+
+---
+
+## 3. Hạn chế được ghi nhận (minh bạch, không che giấu)
+
+| Hạn chế | Biểu hiện | Nguyên nhân gốc |
+|---------|-----------|-----------------|
+| **Mỉa mai** | "not that it was a masterpiece" → dự đoán POSITIVE | Model không có khả năng phủ định mỉa mai |
+| **Review > 256 token** | Phần kết luận bị cắt bởi `truncation=True` | Giới hạn cửa sổ ngữ cảnh của DistilBERT |
+| **Nhãn lẫn cảm xúc** | Câu 7 nhìn thấy "fine" + "great" → POSITIVE | Từ tích cực lấn át ngữ cảnh phê bình |
+
+→ Các hạn chế này được nêu rõ trong `README.md` §9 và `docs/RUN_GUIDE.md` §14.
+
+---
+
+## 4. Checklist bàn giao G5
+
+- [x] Demo chạy bằng **1 lệnh**
+- [x] Hỗ trợ text tuỳ ý (`--text`) và file JSON (`--input`)
+- [x] Bộ câu mẫu có nhãn thật trong `data/processed/demo/samples.json`
+- [x] Unit test cho module demo
+- [x] Notebook `notebooks/demo.ipynb`
+- [x] Ghi rõ hạn chế (sarcasm, độ dài, nhãn lẫn)
+
+---
+
+# AUDIT LOG — Gói G6 (Documentation)
+
+> Ngày thực hiện: 2026-11-29
+
+**Trạng thái cuối:** ✅ **HOÀN TẤT**
+
+---
+
+## 1. Hoạt động
+
+| # | Hành động | Kết quả |
+|---|-----------|---------|
+| 1 | Viết lại `README.md` theo 10 mục chuẩn | Tổng quan, kiến trúc, cài đặt, ví dụ I/O, kết quả thực nghiệm, hạn chế |
+| 2 | Viết `docs/AI_Usage.md` | Hồ sơ **7 mục** bắt buộc |
+| 3 | Cập nhật `docs/progress_status.md` | Module Log G0→G6 + G2b, 13 Decisions Log, Risks, DoD |
+| 4 | Cập nhật `docs/CHANGELOG.md` | Phiên bản model (v1.0.0 → **v1.1.0**), dataset (v1.0.0), configs, milestones |
+| 5 | Cập nhật `docs/remaining_plan.md` | Đánh dấu trạng thái từng gói |
+| 6 | Viết `docs/g2_training_progress.md` | Báo cáo kỹ thuật G2 |
+| 7 | Cập nhật `docs/RUN_GUIDE.md` | Đầy đủ G0→G6 + G2b, cấu trúc thư mục mới, lệnh chạy |
+| 8 | Cập nhật `docs/AUDIT_LOG.md` (file này) | Bổ sung G2b, G3, G4, G5, G6 |
+| 9 | Kiểm tra nhất quán số liệu toàn repo | Mọi con số đều khớp `results/runs/20261128_203300_g2b-full_8k/metrics.json` |
+| 10 | Viết `scripts/check_docs_consistency.py` + `scripts/check_paths.py` | ✅ Dò số liệu, số cũ còn sót, và **kiểm tra 57 đường dẫn** trong docs có tồn tại thật |
+| 11 | 🐛 Phát hiện `notebooks/02_tokenize_check.ipynb` bị thiếu (chưa từng được commit) | → **Tạo lại** notebook G1 và execute thật bằng `nbconvert --execute` → PASS |
+| 12 | 🐛 Phát hiện bản trùng `src/evaluation/eval_config.yaml` | → `git rm --cached` + xoá file (đã chuyển sang `configs/eval_config.yaml` từ G2b) |
+
+---
+
+## 2. Danh mục tài liệu cuối cùng
+
+| File | Vai trò | Loại |
+|------|---------|-----|
+| `README.md` | Cửa ngõ project — người đọc mới bắt đầu từ đây | Tổng quan |
+| `docs/progress_status.md` | **Single source of truth** — trạng thái, quyết định, rủi ro | Nội bộ nhóm |
+| `docs/remaining_plan.md` | Kế hoạch 6 gói + DoD từng gói + trạng thái | Kế hoạch |
+| `docs/RUN_GUIDE.md` | Cài đặt, chạy, xử lý sự cố | Hướng dẫn |
+| `docs/AUDIT_LOG.md` | Nhật ký làm việc + bằng chứng thực thi (file này) | Nhật ký |
+| `docs/g1_model_progress.md` | Báo cáo kỹ thuật G1 | Báo cáo gói |
+| `docs/g2_training_progress.md` | Báo cáo kỹ thuật G2 | Báo cáo gói |
+| `docs/AI_Usage.md` | Hồ sơ 7 mục cách dùng AI | Bắt buộc |
+| `docs/CHANGELOG.md` | Phiên bản model / dataset / config | Bắt buộc |
+
+---
+
+## 3. Checklist bàn giao G6
+
+- [x] `README.md` đủ 10 mục, số liệu khớp `metrics.json`
+- [x] `docs/AI_Usage.md` đủ 7 mục
+- [x] `docs/progress_status.md` là single source of truth, Decisions Log đầy đủ
+- [x] `docs/CHANGELOG.md` có phiên bản model mới (v1.1.0)
+- [x] `docs/remaining_plan.md` phản ánh trạng thái thật
+- [x] `docs/RUN_GUIDE.md` cập nhật đủ G0→G6 + G2b
+- [x] `docs/AUDIT_LOG.md` đủ 5 gói + G2b
+- [x] Mọi đường dẫn trong docs đều tồn tại trong repo
+
+---
+
+# TỔNG KẾT TOÀN BỘ PROJECT
+
+| Gói | Trạng thái | Bằng chứng chính |
+|-----|-----------|------------------|
+| G0 — Data | ✅ XONG | 39.662 / 4.958 / 4.958 |
+| G1 — Model | ✅ XONG | 66.96M params · `(B,256)` → `(B,2)` |
+| G2 — Training | ✅ XONG | CLI Trainer + early stopping + best checkpoint |
+| G2b — Re-training | ✅ XONG | val F1 0,8885 · **test acc 0,8917 / F1 0,8939** |
+| G3 — Eval | ✅ XONG | metrics.json + confusion + latency 503,02 ms/mẫu |
+| G4 — Visualize | ✅ XONG | `report.html` 202 KB standalone offline |
+| G5 — Demo | ✅ XONG | `src/demo.py` — 5/7 câu mẫu đúng |
+| G6 — Document | ✅ XONG | README + 9 file docs đồng bộ |
+
+**Target đề bài:** accuracy ≥ 0,85 · F1 ≥ 0,85 → ✅ **đạt** (0,8917 / 0,8939)

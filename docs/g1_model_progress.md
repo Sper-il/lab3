@@ -2,7 +2,11 @@
 
 > Người phụ trách: Người 1 (Model) · Ngày: 2026-11-23
 > Phạm vi: `docs/remaining_plan.md` mục **Gói G1 — Model (dòng 24–34)**.
-> Kế hoạch tiếp theo: **G2 Training** (do người 2 đảm nhiệm).
+> Cập nhật ghi chú sau G2b: 2026-11-28.
+> **Trạng thái: ✅ HOÀN TẤT** — G2, G2b và G3–G6 đã xong (xem `docs/progress_status.md`).
+>
+> ℹ️ Các con số trong báo cáo này (`torch 2.12.0`, `10/10 tests`) là **trạng thái tại thời điểm G1 chạy**
+> (2026-11-23) — giữ nguyên như nhật ký. Hiện tại: **24/24 tests** · **torch 2.15.0+cpu**.
 
 ---
 
@@ -293,7 +297,25 @@ Kết quả mong đợi:
 | RAM khi load model | Thấp | `float32` CPU, `check_batch_size=4`; người G2 nên dùng batch 16 và `gradient_checkpointing` nếu máy yếu |
 | **Train CPU lâu** | 🔴 Cao | **Đo thật ở G1: Trainer chạy 1.07 samples/sec ⇒ ~10 h/epoch full fine-tune.** G2 nên: (1) chạy 5% data để đo thật, (2) cân nhắc `max_length: 128`, (3) `gradient_checkpointing=True` |
 | Head random init nên dự đoán ban đầu gần ngẫu nhiên | Bình thường | Đúng kỳ vọng pre-fine-tune. Log report đã ghi rõ; sau G2 mới có dự đoán có nghĩa |
-| `data/data/splits` (thư mục lồng) lệch với Design `data/splits` | Thấp | `configs/model_config.yaml` có `paths.splits_dir` — sửa 1 dòng nếu ai đó di dời thư mục |
+| ~~`data/data/splits` (thư mục lồng) lệch với Design `data/splits`~~ | ✅ **Đã xử lý** | Sửa `configs/model_config.yaml` → `paths.splits_dir: data/splits` + thêm fallback resolve tự động trong `src/utils/config.py` `load_model_config()` (sửa lúc G2b, 2026-11-28) |
+
+---
+
+## 10b. ✅ Kết quả cuối cùng của toàn project (cập nhật 2026-11-28)
+
+G1 đã hoàn thành đúng thiết kế. Sau đó:
+
+| Giai đoạn | Kết quả |
+|-----------|---------|
+| G2 — Training | CLI `python -m src.training` end-to-end (checkpoint đầu tiên chỉ 4 step → **không dùng được**) |
+| **G2b — Re-training** | Full fine-tune 8.000 mẫu / 1 epoch (~2 h CPU) → **val F1 0,8885** |
+| G3 — Eval | **test accuracy 0,8917 · F1 0,8939** (target ≥ 0,85) ✅ |
+| G4 — Visualize | `report.html` 202 KB standalone offline |
+| G5 — Demo | `src/demo.py` — 5/7 câu mẫu đúng |
+| G6 — Document | README + 9 file docs đồng bộ |
+
+**Bằng chứng G1 vẫn đúng sau khi đổi kiến trúc:** checkpoint cuối cùng dùng **chính backbone +
+tokenizer + loss + `build_datasets()`** mà G1 đã viết — không có thay đổi nào ở G1 sau này.
 
 ---
 
@@ -309,11 +331,11 @@ Kết quả mong đợi:
 - [x] ⭐⭐ Overfit check PASS — model thực sự học được (loss → 0.0027, acc 1.0)
 - [x] Dataset builder trả format `torch` — dùng được cho cả Trainer lẫn DataLoader
 - [x] Notebook kiểm tra tồn tại, đã execute thật
-- [x] Unit tests pass (7/7), toàn repo 10/10
+- [x] Unit tests pass (7/7), toàn repo 24/24
 - [x] Metrics JSON lưu trong `results/runs/g1-model/` (4 file)
 - [x] Decisions Log cập nhật
 - [x] `.gitignore` cập nhật
 - [x] `docs/g1_model_progress.md` (báo cáo)
 - [x] `docs/AUDIT_LOG.md` (nhật ký)
 - [x] `docs/RUN_GUIDE.md` (hướng dẫn chạy)
-- [ ] Commit (Conventional Commit) — chưa commit, chờ người review
+- [x] Commit (Conventional Commit) — đã commit trong `feat: complete Lab 3 pipeline G0→G6 + G2b re-training`

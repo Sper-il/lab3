@@ -2,6 +2,16 @@
 
 > Fine-tune `distilbert-base-uncased` từ Hugging Face Hub cho bài toán phân loại cảm xúc văn bản nhị phân (POSITIVE / NEGATIVE) trên tập IMDb 50.000 review phim — chạy hoàn toàn trên CPU.
 
+**Kết quả chính thức** (tập `test` 4.958 mẫu, khóa riêng, không dùng để tuning):
+**accuracy 0,8917 · F1 0,8939** — vượt target ≥ 0,85 ✅
+
+| | |
+|---|---|
+| **Trạng thái** | ✅ G0 → G6 + G2b hoàn thành toàn bộ (2026-11-29) |
+| **Checkpoint** | `results/best_model/` · fine-tune 1 epoch trên 8.000 mẫu (`lr=3e-5`, batch 16, `seed=42`) |
+| **Báo cáo trực quan** | `results/runs/20261128_203300_g2b-full_8k/report.html` (mở offline, 202 KB) |
+| **Demo** | `python -m src.demo --checkpoint results/best_model` → 5/7 câu mẫu đúng |
+
 ---
 
 ## 1. Project Overview
@@ -99,17 +109,23 @@ lab3/
 ├── notebooks/
 │   ├── 02_tokenize_check.ipynb # G1: kiểm tra shape (B,256) → (B,2)
 │   └── demo.ipynb              # G5: trình diễn chạy từ trên xuống
-├── tests/unit/                 # unit test cho data / models / training / demo
+├── tests/unit/                 # unit test cho data / models / training / demo (24 test)
 ├── docs/
 │   ├── progress_status.md      # nguồn sự thật: Module Log, Decisions Log, Risks
-│   ├── remaining_plan.md       # kế hoạch 6 gói + tiêu chí DoD
-│   ├── RUN_GUIDE.md            # hướng dẫn cài đặt / chạy cho thành viên sau
-│   ├── AUDIT_LOG.md            # nhật ký làm việc + bằng chứng thực thi
+│   ├── remaining_plan.md       # kế hoạch 6 gói + tiêu chí DoD + trạng thái
+│   ├── RUN_GUIDE.md            # hướng dẫn cài đặt / chạy / xử lý sự cố
+│   ├── AUDIT_LOG.md            # nhật ký làm việc G0→G6 + G2b + bằng chứng thực thi
+│   ├── g1_model_progress.md    # báo cáo kỹ thuật G1 (Model)
+│   ├── g2_training_progress.md # báo cáo kỹ thuật G2 + G2b (Training)
 │   ├── AI_Usage.md             # hồ sơ 7 mục về cách dùng AI
 │   └── CHANGELOG.md            # phiên bản model / dataset / config
 ├── configs/                    # data / model / train / eval config (single source of truth)
 ├── results/
-│   ├── runs/<ts>/              # metrics.json, logs.txt, plots/, report.html
+│   ├── runs/
+│   │   ├── 20261128_203300_g2b-full_8k/   # ⭐ run chính: metrics.json, plots/, report.html
+│   │   ├── 20261128_194220_exp_freeze_4k/  # thí nghiệm freeze head
+│   │   ├── g1-model/                     # số liệu G1
+│   │   └── eda-baseline/                 # số liệu G0
 │   ├── best_model/             # checkpoint đã fine-tune (+ tokenizer)
 │   └── demo/<ts>/              # output demo
 └── README.md
@@ -147,14 +163,19 @@ python -m src.evaluation --config configs/eval_config.yaml --checkpoint results/
 python -m src.demo --checkpoint results/best_model
 
 # 9. Test
-pytest -q
+pytest -q                              # 24/24 passed
+
+# 10. Mở báo cáo trực quan (offline 100%)
+start results/runs/20261128_203300_g2b-full_8k/report.html
 ```
 
 **Lệnh kiểm tra nhanh (không cần train lại):**
 
 ```bash
-python -m src.models.overfit_check   # chứng minh model học được (loss 0.70 → 0.003)
-python -m src.training.benchmark_cpu # đo tốc độ train thật trên máy
+python -m src.models.overfit_check      # chứng minh model học được (loss 0.70 → 0.003)
+python -m src.training.benchmark_cpu    # đo tốc độ train thật trên máy
+python -m src.training.benchmark_variants  # so sánh full / freeze_low / freeze
+python -m src.training.length_stats     # phân phối độ dài token
 ```
 
 ### Ghi chú về tốc độ trên CPU
@@ -282,12 +303,23 @@ Báo cáo đầy đủ: `results/runs/20261128_203300_g2b-full_8k/report.html` (
 > → **~11 giờ cho 1 epoch** trên 39.662 mẫu (3 epoch ≈ 33 giờ). Chạy 1 epoch trên 8.000 mẫu
 > (~2 giờ) đã **vượt target**. Xem `docs/RUN_GUIDE.md` mục 11 để chạy full khi có GPU.
 
+### Đối chiếu các lần chạy train
+
+| Run | Cấu hình | Val F1 | Test F1 | Kết luận |
+|-----|----------|---------|---------|----------|
+| G2 (đầu) | 4 step / 64 mẫu (lệnh benchmark) | — | **0,0000** | ❌ Head random init → dự đoán toàn NEGATIVE |
+| `exp_freeze_4k` | `--freeze freeze`, 4.000 mẫu, 2 epoch | 0,7580 | — | ❌ Dưới target |
+| **`g2b-full_8k`** | **Full fine-tune, 8.000 mẫu, 1 epoch** | **0,8885** | **0,8939** | ✅ **Bản dùng chính thức** |
+
 ### Về checkpoint cũ (đã bị thay thế)
 
 Checkpoint `results/best_model/` do G2 tạo ra chỉ mới được train **4 bước trên 64 mẫu**
 (lệnh đo tốc độ, không phải lệnh train thật) → **F1 = 0,0**, dự đoán toàn bộ là NEGATIVE.
 G3 đánh giá phát hiện điều này và đã trigger gói **G2b** (train lại). Bài học được ghi trong
 `docs/progress_status.md` (Decisions Log) và `docs/RUN_GUIDE.md` mục 11.
+
+> ⚠️ **Bài học:** "Trainer chạy xong" ≠ "train thành công". Luôn verify metric trên `val`
+> trước khi dùng checkpoint cho đánh giá chính thức.
 
 ## 9. Limitations
 

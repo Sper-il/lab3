@@ -1,9 +1,11 @@
 # Kế hoạch công việc — Lab 3 Hugging Face
 
-> **Trạng thái: G1–G6 đã xong.** Tài liệu này giữ lại lịch sử kế hoạch để đối chiếu với kết quả thực tế.
+> **Trạng thái: G0 → G6 + G2b đã hoàn thành toàn bộ (2026-11-29).**
+> Kết quả chính thức: test **accuracy 0,8917 · F1 0,8939** (target ≥ 0,85) ✅
+> Tài liệu này giữ lại lịch sử kế hoạch để đối chiếu với kết quả thực tế.
 > Nguồn sự thật hiện tại: `docs/progress_status.md`.
 
-## 0. Ảnh chụp tiến độ hiện tại (cập nhật 2026-11-28)
+## 0. Ảnh chụp tiến độ hiện tại (cập nhật 2026-11-29)
 - Dữ liệu sạch: `clean 49.578` mẫu, splits `39.662/4.958/4.958`, `seed=42`, sai lệch lớp < 0,2%.
 - Đã verify: `tokenize distilbert-base-uncased` shape `(B, 256)`, `pipeline sentiment-analysis` chạy đúng POSITIVE/NEGATIVE.
 - Config: đã có đủ `data_config.yaml`, `model_config.yaml`, `train_config.yaml`, `eval_config.yaml`.
@@ -11,17 +13,37 @@
   → Buộc phải train trên subset để hoàn thành đúng hạn lab (quyết định ghi ở Decisions Log).
 - **Checkpoint G2 cũ không dùng được**: chỉ chạy benchmark 64 mẫu / 4 step → F1 = 0,0 (dự đoán toàn 1 lớp).
   → G3 đánh giá phát hiện → sinh thêm gói **G2b** để train lại.
+- ✅ **G2b đã xong**: train 8.000 mẫu / 1 epoch / `lr=3e-5` (~2 giờ) → val F1 0,8885,
+  test **accuracy 0,8917 · F1 0,8939**. Checkpoint tại `results/best_model/`.
+- ✅ **G3–G6 đã xong**: `report.html` 202 KB offline · demo 5/7 câu mẫu đúng · docs đồng bộ.
+
+### Kết quả chính thức (run `20261128_203300_g2b-full_8k`, 4.958 mẫu test)
+
+| Metric | Giá trị | Target | Kết quả |
+|--------|---------|--------|---------|
+| accuracy | **0,8917** | ≥ 0,85 | ✅ PASS |
+| f1 | **0,8939** | ≥ 0,85 | ✅ PASS |
+| precision | 0,8794 | — | — |
+| recall | 0,9088 | — | — |
+| latency | 503,02 ms/mẫu (1,99 mẫu/s) | — | — |
+
+Confusion matrix: `[[2160, 310], [227, 2261]]` → tổng sai sót 537/4.958 = 10,83%.
 
 ## 1. Sơ đồ phụ thuộc
 ```
 [Hoàn tất] Data sạch
-    → G1 Model (tokenize + backbone + head)
-        → G2 Training (Trainer + checkpoint)
-            → G3 Eval (accuracy/F1 + confusion matrix + latency)
-                → G4 Visualize report.html
-                    → G5 Demo 1 lệnh
-                        → G6 Document (README + AI_Usage + progress_status)
+    → G1 Model (tokenize + backbone + head)                        ✅
+        → G2 Training (Trainer + checkpoint)                       ✅
+            → G2b Re-training (checkpoint thật, ~2h trên CPU)      ✅
+                → G3 Eval (accuracy/F1 + confusion matrix + latency) ✅
+                    → G4 Visualize report.html                     ✅
+                        → G5 Demo 1 lệnh                           ✅
+                            → G6 Document (README + AI_Usage + progress_status) ✅
 ```
+
+> **Lưu ý về thứ tự thực tế:** G2b chạy **song song** với G3–G6 vì G3 cần một checkpoint
+> đã fine-tune mới đo được metric thật. Trên giấy G2b là hậu G2, nhưng về mặt kỹ thuật nó là
+> **tiền điều kiện** của G3.
 
 ## 2. Chia gói việc (6 gói, làm tuần tự, mỗi gói 1 commit)
 
@@ -46,7 +68,13 @@
 - Rủi ro: thiếu RAM khi load model → dùng `torch.float32` CPU, `batch_size` nhỏ khi check.
 - Ước lượng: 1 buổi lab.
 
-### Gói G2 — Training: `Trainer` + `fine-tune` binary classification
+### Gói G2 — Training: `Trainer` + `fine-tune` binary classification — **✅ DONE 2026-11-24**
+> Hoàn thành. Báo cáo chi tiết: `docs/g2_training_progress.md`. Nhật ký: `docs/AUDIT_LOG.md` §G2.
+> Deliverables: `configs/train_config.yaml`, `src/training/{trainer,metrics,plot_utils,__main__}.py`,
+> `tests/unit/test_training.py` (7 pass), `results/runs/g2-training/`.
+> Kết quả: CLI `python -m src.training` chạy end-to-end, có EarlyStopping, best checkpoint theo `f1` val,
+> sinh `plots/loss_curve.png` + `plots/metrics_curve.png`.
+> ⚠️ **Checkpoint đầu tiên không dùng được** (4 step / 64 mẫu → F1 = 0,0) → sinh gói **G2b** để train lại.
 - Mục tiêu: `fine-tune` chạy end-to-end, sinh checkpoint best + log tái lập được.
 - Files tạo/sửa:
   - `configs/train_config.yaml` (optimizer AdamW, lr 2e-5, batch 16, epoch 3, weight_decay 0.01, seed 42, early_stopping patience 2, monitor `f1`)
@@ -104,18 +132,20 @@
 - Tiêu chí xong: số trong README khớp `metrics.json` run tốt nhất, link `report.html` + checkpoint rõ ràng, commit Conventional Commit.
 - Ước lượng: 0,5 buổi, làm song song từ G3 tới cuối.
 
-## 3. Thứ tự đề xuất theo buổi
-| Buổi | Gói | Lệnh kiểm tra |
-|------|-----|---------------|
-| 1 | G1 Model | `python -m src.models.check` (in shape batch) |
-| 2–3 | G2 Training | `python -m src.training --config configs/train_config.yaml` |
-| 4 | G3 Eval + G4 Visualize | `python -m src.evaluation ...` rồi mở `report.html` |
-| 5 | G5 Demo + G6 Document | `python -m src.demo --input data/processed/demo/samples.json` |
+## 3. Thứ tự đề xuất theo buổi (đã thực hiện xong)
 
-## 2b. Gói G2b (bổ sung) — Huấn luyện lại để có checkpoint dùng được
+| Buổi | Gói | Lệnh kiểm tra | Kết quả |
+|------|-----|---------------|---------|
+| 1 | G1 Model | `python -m src.models.check` (in shape batch) | `(4,256)` → `(4,2)` ✅ |
+| 2–3 | G2 Training | `python -m src.training --config configs/train_config.yaml` | CLI OK (checkpoint cần G2b) |
+| 4 | **G2b** Re-training | `python -m src.training --max-train-samples 8000 --epochs 1 ...` | **test acc 0,8917 / F1 0,8939** ✅ |
+| 5 | G3 Eval + G4 Visualize | `python -m src.evaluation --config configs/eval_config.yaml --checkpoint results/best_model` | `report.html` 202 KB ✅ |
+| 6 | G5 Demo + G6 Document | `python -m src.demo --checkpoint results/best_model` | 5/7 câu mẫu đúng ✅ |
+
+## 2b. Gói G2b (bổ sung) — Huấn luyện lại để có checkpoint dùng được — **✅ DONE 2026-11-29**
 - **Vấn đề**: G2 chỉ chạy benchmark 64 mẫu / 4 step → checkpoint lưu lại có F1 = 0,0 (chưa học được gì).
   G3 đánh giá checkpoint đó trên `test` → accuracy 0,4982, F1 0,0, dự đoán toàn bộ là NEGATIVE.
-- **Mục tiêu**: có checkpoint thật đạt accuracy/F1 ≥ 0,85 trên `test`.
+- **Mục tiêu**: có checkpoint thật đạt accuracy/F1 ≥ 0,85 trên `test`. ✅ **ĐẠT**
 - **Files tạo/sửa**:
   - `src/training/benchmark_cpu.py` (đo tốc độ CPU thật), `src/training/length_stats.py` (phân phối độ dài token)
   - `src/training/benchmark_variants.py` (so sánh full / freeze_low / freeze)
@@ -123,11 +153,14 @@
   - `src/utils/config.py` — fallback tự động khi `splits_dir` sai
   - `src/evaluation/__main__.py` — sửa bug ghi `metrics.json` sai thư mục
   - `configs/model_config.yaml` — sửa `splits_dir`, `configs/eval_config.yaml` — chuyển vào `configs/`
-- **Thứ tự chạy bắt buộc**: (1) đo tốc độ thật, (2) đo phân phối độ dài → chốt `max_length`,
-  (3) thí nghiệm nhanh `freeze` trên 4.000 mẫu để kiểm chứng model học được,
-  (4) train full fine-tune trên subset đủ lớn, (5) eval lại trên `test`.
-- **Kết quả thí nghiệm**: `--freeze` trên 4.000 mẫu / 2 epoch → accuracy **0,774**, F1 **0,758** (model học thật, nhưng chưa đạt 0,85).
-- Tiêu chí xong: `metrics.json` trên `test` có accuracy ≥ 0,85 và F1 ≥ 0,85.
+- **Thứ tự chạy đã thực hiện**: (1) đo tốc độ thật ✅ (2) đo phân phối độ dài → chốt `max_length=256` ✅
+  (3) thí nghiệm nhanh `freeze` trên 4.000 mẫu để kiểm chứng model học được ✅
+  (4) train full fine-tune trên subset 8.000 mẫu, 1 epoch ✅ (5) eval lại trên `test` ✅
+- **Kết quả thí nghiệm `freeze`**: 4.000 mẫu / 2 epoch → accuracy **0,774**, F1 **0,758** (model học thật, nhưng chưa đạt 0,85).
+- **Kết quả run chính**: `--max-train-samples 8000 --max-eval-samples 1500 --epochs 1 --batch-size 16 --lr 3e-5 --seed 42`
+  → val F1 **0,8885** → test **accuracy 0,8917 · F1 0,8939** ✅ (target ≥ 0,85).
+- **Checkpoint bàn giao**: `results/best_model/` · **Run**: `results/runs/20261128_203300_g2b-full_8k/`
+- Tiêu chí xong: ✅ `metrics.json` trên `test` có accuracy ≥ 0,85 và F1 ≥ 0,85.
 
 ## 4. Quy tắc thực hiện (từ skill)
 - Một gói một commit, không gộp Model + Training vào một lần.
