@@ -1,0 +1,10 @@
+{
+  "run_id": "20261129_000005",
+  "checkpoint": "results/best_model",
+  "num_samples": 7,
+  "num_graded": 6,
+  "demo_accuracy": 0.6667,
+  "inference_time_ms_per_sample": 114.01,
+  "end_to_end_ms": 798.07,
+  "device": "cpu"
+}

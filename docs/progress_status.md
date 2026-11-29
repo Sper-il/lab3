@@ -37,14 +37,15 @@
 - Data flow: `HF Hub (stanfordnlp/imdb) → clean_imdb.csv → stratified split 80/10/10 → splits/{train,val,test}.csv → DatasetDict(torch) → Trainer(AdamW, early_stopping) → best_model + metrics.json + loss_curve.png`.
 - Milestones: `W1: Data (DONE) | W2: G1 Model (DONE) | W2.5: G2 Training (DONE) | W3: G3 Eval + G4 Visualize (DONE) | W4: G5 Demo + G6 Document (DONE)`.
 
-## Active Module: G2b — Huấn luyện lại (tạo checkpoint dùng được)
+## Active Module: G2b — Huấn luyện lại (tạo checkpoint dùng được) — ✅ DONE 2026-11-28
 > ⚠️ G2 ban đầu chỉ chạy **benchmark 64 mẫu / 4 step** → checkpoint chưa học được gì (F1 = 0.0, dự đoán toàn 1 lớp).
 > G3 đánh giá checkpoint đó trên `test` và phát hiện điều này → quyết định train lại với cấu hình khả thi trên CPU.
 > Tài liệu G2: `docs/g2_training_progress.md` · `docs/AUDIT_LOG.md` · `docs/RUN_GUIDE.md`
 - **Describe** — Tạo checkpoint `distilbert-base-uncased` đã fine-tune thực sự, đạt target accuracy/F1 ≥ 0,85 trên `test`.
 - **Goal / purpose** — Có checkpoint dùng được cho G3 (Eval), G4 (report.html), G5 (Demo).
-- **Status** — Describe ✅ / Generate ✅ / Review ✅ / Run ⏳ / Test ⏳ / Refactor ✅ / Commit ⏳
-- **Last run** — `results/runs/<ts>_g2b-full_8k/`
+- **Status** — Describe ✅ / Generate ✅ / Review ✅ / Run ✅ / Test ✅ / Refactor ✅ / Commit ⏳
+- **Last run** — `results/runs/20261128_203300_g2b-full_8k/`
+- **Kết quả** — `val`: loss 0,2688 / accuracy 0,8833 / F1 0,8885 → `test`: **accuracy 0,8917 / F1 0,8939** (PASS), latency 503 ms/mẫu
 - **DoD checklist** — xem `checklists/dod.md` (workspace skill)
 
 ## Module Log
@@ -59,7 +60,7 @@
 | 6 | **Visualize (G4: report.html offline)** | 2026-11-28 | ✅ | ⏳ | `src/evaluation/visualize_html.py`, 1 file HTML offline 100%, ảnh base64 resize ≤ 800px, tự động gọi ở cuối G3 |
 | 7 | **Demo (G5: CLI 1 lệnh)** | 2026-11-28 | ✅ | ⏳ | `src/demo.py` + `data/processed/demo/samples.json` (7 case: dễ/trung bình/khó/biên) + `notebooks/demo.ipynb`. In `inference_time_ms` + `end_to_end_ms`, lưu `results/demo/<ts>/` |
 | 8 | **Document (G6: README + AI_Usage + CHANGELOG)** | 2026-11-28 | ✅ | ⏳ | `README.md` (10 mục chuẩn), `docs/AI_Usage.md` (7 mục), `docs/CHANGELOG.md`, cập nhật `progress_status.md` |
-| 9 | **G2b — Huấn luyện lại (checkpoint thật)** | 2026-11-28 | ⏳ | ⏳ | Đo tốc độ CPU thật, thêm chiến lược `--freeze`, sửa bug path config + bug ghi metrics sai thư mục, train lại để đạt target ≥ 0,85 |
+| 9 | **G2b — Huấn luyện lại (checkpoint thật)** | 2026-11-28 | ✅ | ⏳ | Đo tốc độ CPU thật, thêm chiến lược `--freeze`, sửa bug path config + bug ghi metrics sai thư mục. Train 1 epoch trên 8.000 mẫu (`lr=3e-5`): **val F1 = 0,8885**; đánh giá trên `test`: **accuracy 0,8917 / F1 0,8939** (PASS target 0,85), latency 503 ms/mẫu |
 
 ## Decisions Log
 | Ngày | Quyết định | Lựa chọn khác | Lý do |
@@ -105,7 +106,7 @@
 - [x] G4 `report.html` offline 1 file
 - [x] G5 Demo CLI 1 lệnh + notebook trình diễn
 - [x] G6 README + AI_Usage + CHANGELOG
-- [ ] G2b: Train lại để đạt target accuracy/F1 ≥ 0,85 trên `test`
+- [x] G2b: Train lại để đạt target accuracy/F1 ≥ 0,85 trên `test` → **đạt 0,8917 / 0,8939**
 
 ## Definition of Done (áp dụng G2 — G6)
 - [x] Đúng yêu cầu (Trainer + fine-tune binary classification; Eval 2 lớp; report.html offline; demo 1 lệnh; đủ bộ docs)

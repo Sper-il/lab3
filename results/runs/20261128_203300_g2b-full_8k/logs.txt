@@ -1,0 +1,6 @@
+=== BẮT ĐẦU HUẤN LUYỆN G2 — RUN: 20261128_203300_g2b-full_8k ===
+Thời gian: 2026-11-28T20:33:00.816761
+Backbone : distilbert-base-uncased
+
+[Epoch 1.0/2.0] Step 500 hoàn tất.
+  -> Eval: loss=0.2688 | accuracy=0.8833 | f1=0.8885

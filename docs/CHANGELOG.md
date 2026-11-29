@@ -6,7 +6,8 @@
 
 | Version | Backbone | Task | Fine-tune | Ghi chu |
 |---------|----------|------|-----------|---------|
-| `v1.0.0` | `distilbert-base-uncased` | binary sentiment (POSITIVE/NEGATIVE) | IMDb 50.000 review, stratified 80/10/10, `seed=42` | Ban fine-tune dau tien. Checkpoint tai `results/best_model/`. |
+| `v1.0.0` | `distilbert-base-uncased` | binary sentiment (POSITIVE/NEGATIVE) | IMDb, stratified 80/10/10, `seed=42` | **Checkpoint hỏng** — chỉ train 4 step / 64 mẫu (lệnh đo tốc độ), F1 = 0,0. Đã bị thay thế bởi `v1.1.0`. |
+| `v1.1.0` | `distilbert-base-uncased` | binary sentiment (POSITIVE/NEGATIVE) | 1 epoch trên 8.000 mẫu train (từ tập 39.662), `lr = 3e-5`, `batch_size = 16`, `seed = 42` | **Bản dùng chính thức.** `test`: accuracy **0,8917**, F1 **0,8939** (target 0,85 → PASS). Checkpoint tại `results/best_model/`. |
 
 ## Dataset
 
@@ -25,7 +26,11 @@
 - **`transformers` 5.x**: `TrainingArguments.evaluation_strategy` -> `eval_strategy`; `warmup_ratio` -> `warmup_steps`.
 - **`build_datasets()`** them `max_samples` de cat mau truoc khi tokenize (debug/benchmark khong ton tai gio).
 - **`build_datasets()`** doi kieu du lieu sang `torch` bang `set_format()` — dung duoc cho ca `Trainer` va PyTorch thuan.
+- **`load_model_config()`** them fallback tu dong khi `paths.splits_dir` khong ton tai (sua bug config tro nham `data/data/splits`).
+- **`src/evaluation/__main__.py`** sua logic chon `run_dir` — truoc do ghi `metrics.json` / `report.html` sai vao goc `results/`.
+- **Them chien luoc dong bang `--freeze`** (`none` | `freeze` | `freeze_low`) trong `python -m src.training`.
 - **Khoi luong checkpoint**: `model.safetensors` ~268 MB, khong commit truc tiep vao git (`.gitignore` chan `*.safetensors`).
+- **`v1.0.0` -> `v1.1.0`**: **breaking** — checkpoint cu khong co gia tri, phai train lai.
 
 ## Milestone
 
@@ -35,3 +40,4 @@
 | 2026-11-23 | G1 — Model (tokenize + backbone + head + loss) |
 | 2026-11-24 | G2 — Training (Trainer + early stopping + checkpoint) |
 | 2026-11-28 | G3 — Eval tren `test.csv` · G4 — `report.html` · G5 — Demo · G6 — Document |
+| 2026-11-28 | **G2b** — Train lai checkpoint: `v1.0.0` (F1 = 0,0) -> **`v1.1.0`** (accuracy 0,8917 / F1 0,8939) |

@@ -137,8 +137,8 @@ python -m src.data.run_eda
 # 5. Kiểm tra model (tokenize + forward shape)
 python -m src.models.check
 
-# 6. Train (fine-tune)
-python -m src.training --config configs/train_config.yaml
+# 6. Train (fine-tune) — lệnh đã dùng để tạo checkpoint trong repo
+python -m src.training --config configs/train_config.yaml --max-train-samples 8000 --max-eval-samples 1500 --epochs 1 --lr 3e-5
 
 # 7. Đánh giá trên test + sinh report.html tự động
 python -m src.evaluation --config configs/eval_config.yaml --checkpoint results/best_model
@@ -163,8 +163,11 @@ python -m src.training.benchmark_cpu # đo tốc độ train thật trên máy
 → **~11 giờ cho 1 epoch** trên 39.662 mẫu. Vì vậy repo cung cấp các cờ giới hạn để chạy vừa sức máy lab:
 
 ```bash
-# Train trên subset (khoảng 1,7 giờ/epoch)
-python -m src.training --max-train-samples 6000 --epochs 3
+# Train trên subset (khoảng 2 giờ/epoch) — lệnh đã dùng để tạo checkpoint trong repo
+python -m src.training --max-train-samples 8000 --max-eval-samples 1500 --epochs 1 --lr 3e-5
+
+# Chỉ train phần classification head — nhanh gấp ~2×, phù hợp thử nghiệm nhanh
+python -m src.training --freeze freeze --max-train-samples 4000 --epochs 2
 
 # Ước lượng thời gian trước khi chạy full
 python -m src.training --estimate-time --benchmark-samples 200
@@ -193,15 +196,31 @@ python -m src.training --estimate-time --benchmark-samples 200
   "expected_label_name": "POSITIVE",
   "pred_label": 1,
   "pred_label_name": "POSITIVE",
-  "score": 0.9998,
-  "prob_negative": 0.0002,
-  "prob_positive": 0.9998,
-  "inference_time_ms": 1032.19,
+  "score": 0.9792,
+  "prob_negative": 0.0208,
+  "prob_positive": 0.9792,
+  "inference_time_ms": 114.01,
   "correct": true
 }
 ```
 
-> **Lưu ý:** giá trị `score` và `inference_time_ms` ở trên là **ví dụ minh hoạ định dạng**. Số liệu thật của lần chạy trên máy lab nằm trong `results/demo/<ts>/output.json` và bảng ở mục 8.
+> **Lưu ý:** giá trị `score` và `inference_time_ms` ở trên là **số thật** từ lần chạy demo trên máy lab
+> (2026-11-28). Số liệu chính thức nằm trong `results/demo/<ts>/output.json` và bảng ở mục 8.
+
+**Bảng kết quả đầy đủ 7 case demo** (5/7 đúng):
+
+| Case | Nhãn thật | Dự đoán | Score | Kết quả |
+|------|-----------|----------|-------|---------|
+| `easy_positive` | POSITIVE | POSITIVE | 0,9792 | ✅ |
+| `easy_negative` | NEGATIVE | NEGATIVE | 0,9891 | ✅ |
+| `easy_mixed_positive` | POSITIVE | POSITIVE | 0,9420 | ✅ |
+| `hard_sarcasm` | NEGATIVE | **POSITIVE** | 0,9399 | ❌ *(sarcasm)* |
+| `hard_double_negation` | NEGATIVE | NEGATIVE | 0,9564 | ✅ |
+| `edge_neutral` | *(không nhãn)* | POSITIVE | 0,6879 | ⚠️ *(văn bản trung tính — độ tự tin thấp)* |
+| `edge_very_long` | NEGATIVE | **POSITIVE** | 0,5032 | ❌ *(review > 256 token bị cắt)* |
+
+> Hai case sai **đúng như thiết kế** — bộ demo cố ý đưa vào sarcasm và review quá dài để
+> minh bạch giới hạn của mô hình, không phải để khoe case đẹp.
 
 **Chạy ad-hoc một câu:**
 
@@ -211,17 +230,74 @@ python -m src.demo --checkpoint results/best_model --text "The acting was terrib
 
 ## 8. Results
 
-Nguồn: `results/runs/<ts>/metrics.json` · Báo cáo đầy đủ: `results/runs/<ts>/report.html` (mở bằng double-click, offline 100%).
+Nguồn: `results/runs/20261128_203300_g2b-full_8k/metrics.json` ·
+Báo cáo đầy đủ: `results/runs/20261128_203300_g2b-full_8k/report.html` (mở bằng double-click, offline 100%).
 
-<!-- RESULTS_TABLE -->
+**Checkpoint**: `distilbert-base-uncased` · fine-tune 1 epoch trên 8.000 mẫu train (trong tổng 39.662) · `lr = 3e-5`, `batch_size = 16` · `seed = 42`.
+
+### Model level — trên tập `test` (4.958 mẫu, khóa riêng, không dùng để tuning)
+
+| Metric | Target | Đạt được | Trạng thái |
+|--------|--------|----------|------------|
+| **Accuracy** | ≥ 0,85 | **0,8917** | ✅ PASS |
+| **F1-score** | ≥ 0,85 | **0,8939** | ✅ PASS |
+| Precision | — | 0,8794 | — |
+| Recall | — | 0,9088 | — |
+
+### Per-class metrics
+
+| Lớp | Precision | Recall | F1 | Support |
+|------|-----------|--------|-----|---------|
+| `0` — NEGATIVE | 0,9049 | 0,8745 | 0,8894 | 2.470 |
+| `1` — POSITIVE | 0,8794 | 0,9088 | 0,8939 | 2.488 |
+
+**Confusion matrix** (hàng = nhãn thật, cột = dự đoán):
+
+|  | NEGATIVE | POSITIVE |
+|---|----------|----------|
+| **NEGATIVE** | **2.160** (đúng) | 310 (sai) |
+| **POSITIVE** | 227 (sai) | **2.261** (đúng) |
+
+### Full pipeline — latency thật trên CPU lab
+
+| Chỉ số | Giá trị |
+|--------|---------|
+| Số mẫu suy luận | 4.958 |
+| Tổng thời gian suy luận | 2.493.990 ms (≈ 41,6 phút) |
+| **Latency trung bình** | **503 ms / mẫu** |
+| Throughput | 1,99 mẫu / giây |
+| Thiết bị | CPU i7-1355U, `float32`, `max_length = 256`, batch 32 |
+
+### Training
+
+| Chỉ số | Giá trị |
+|--------|---------|
+| Số mẫu train / val | 8.000 / 1.500 |
+| Epoch | 1 (khoảng 2 giờ trên CPU) |
+| Learning rate / optimizer | `3e-5` / `adamw_torch_fused` |
+| Loss (train → val) | 0,2688 (val) |
+| Best metric theo `val` | F1 = 0,8885 |
+
+> **Vì sao chỉ 8.000 mẫu / 1 epoch?** Đo thực tế trên máy lab: `max_length = 256` chạy ~1 mẫu/giây
+> → **~11 giờ cho 1 epoch** trên 39.662 mẫu (3 epoch ≈ 33 giờ). Chạy 1 epoch trên 8.000 mẫu
+> (~2 giờ) đã **vượt target**. Xem `docs/RUN_GUIDE.md` mục 11 để chạy full khi có GPU.
+
+### Về checkpoint cũ (đã bị thay thế)
+
+Checkpoint `results/best_model/` do G2 tạo ra chỉ mới được train **4 bước trên 64 mẫu**
+(lệnh đo tốc độ, không phải lệnh train thật) → **F1 = 0,0**, dự đoán toàn bộ là NEGATIVE.
+G3 đánh giá phát hiện điều này và đã trigger gói **G2b** (train lại). Bài học được ghi trong
+`docs/progress_status.md` (Decisions Log) và `docs/RUN_GUIDE.md` mục 11.
 
 ## 9. Limitations
 
-- **Chỉ chạy trên CPU.** Máy lab không có GPU; mỗi mẫu cần ~1 giây. Trên GPU (T4 trở lên) toàn bộ pipeline chạy được vài phút.
-- **Cắt ở `max_length = 256` token.** 40,5% review IMDb dài hơn 256 token (p50 = 217, p90 = 512) → phần kết luận có thể nằm ngoài context model. Review dài thường mang thông tin cảm xúc ở **cuối bài**, nên đây là nguồn lỗi đáng kể.
+- **Chỉ chạy trên CPU.** Máy lab không có GPU; latency đo được **503 ms/mẫu** (1,99 mẫu/giây) khi suy luận batch 32. Trên GPU (T4 trở lên) toàn bộ pipeline chạy được vài phút.
+- **Cắt ở `max_length = 256` token.** 40,5% review IMDb dài hơn 256 token (p50 = 217, p90 = 512) → phần kết luận có thể nằm ngoài context model. Review dài thường mang thông tin cảm xúc ở **cuối bài**, nên đây là nguồn lỗi đáng kể — case `edge_very_long` trong demo là ví dụ cụ thể.
 - **Chưa tối ưu ngưỡng phân loại.** Dùng `argmax` mặc định (threshold 0,5), chưa cân bằng Precision/Recall theo từng lớp.
-- **Chưa xử lý sarcasm, phủ định kép, hay văn bản không có sentiment.** Bộ case demo cố ý đưa 2 loại lỗi này vào để minh bạch.
+- **Chưa xử lý sarcasm.** Case `hard_sarcasm` bị dự đoán sai với độ tự tin **0,94** — model đọc "brilliant", "award for effort" theo nghĩa đen. Cần dữ liệu có nhãn sarcasm để sửa.
+- **Văn bản không có sentiment vẫn bị gán nhãn.** Case `edge_neutral` bị dự đoán POSITIVE với score 0,69. Bài toán nhị phân bắt buộc phải gán nhãn, nên cần một lớp "trung tính" hoặc ngưỡng confidence nếu triển khai thật.
 - **Chỉ huấn luyện trên tiếng Anh, domain phim.** Chưa kiểm chứng khả năng tổng quát hoá sang review sản phẩm, hay tiếng Việt.
+- **Chỉ huấn luyện 1 epoch trên 8.000 mẫu** (20% tập train) do giới hạn thời gian CPU. Dù đã vượt target, chạy full 3 epoch trên 39.662 mẫu nhiều khả năng còn tốt hơn nữa.
 - **Chưa có giao diện người dùng.** Demo ở dạng CLI; chưa có Gradio / Streamlit / API.
 - **Số liệu phụ thuộc cấu hình train cụ thể** (số epoch, subset, `seed`). Xem `docs/CHANGELOG.md` và `results/runs/<ts>/config.yaml` để tái lập.
 

@@ -1,0 +1,111 @@
+{
+  "run_id": "20261128_203300_g2b-full_8k",
+  "checkpoint": "results\\runs\\20261128_203300_g2b-full_8k\\checkpoints\\checkpoint-500",
+  "split": "test",
+  "metrics": [
+    {
+      "metric": "accuracy",
+      "value": 0.8917,
+      "target": 0.85,
+      "passed": true
+    },
+    {
+      "metric": "f1",
+      "value": 0.8939,
+      "target": 0.85,
+      "passed": true
+    },
+    {
+      "metric": "precision",
+      "value": 0.8794,
+      "target": null,
+      "passed": null
+    },
+    {
+      "metric": "recall",
+      "value": 0.9088,
+      "target": null,
+      "passed": null
+    }
+  ],
+  "per_class": {
+    "class_0_negative": {
+      "precision": 0.9049,
+      "recall": 0.8745,
+      "f1": 0.8894,
+      "support": 2470
+    },
+    "class_1_positive": {
+      "precision": 0.8794,
+      "recall": 0.9088,
+      "f1": 0.8939,
+      "support": 2488
+    }
+  },
+  "confusion_matrix": [
+    [
+      2160,
+      310
+    ],
+    [
+      227,
+      2261
+    ]
+  ],
+  "latency": {
+    "total_inference_ms": 2493990.0,
+    "avg_latency_ms_per_sample": 503.02,
+    "throughput_samples_per_sec": 1.99,
+    "num_samples": 4958
+  },
+  "error_analysis_top_k": [
+    {
+      "index": 819,
+      "text": "i saw once no man's land (1987) - imdb link - and found it ok. the film is about a guy who steals only porsches. gone in sixty seconds comes 13 years after and adds nothing to it. in fact, it has a lot of scenes that are worthless. and the ending is very, very bad. the sphinx has a magnetic screen presence that should have been better used...",
+      "true_label": 1,
+      "pred_label": 0,
+      "confidence": 0.9832,
+      "prob_class_0": 0.9832,
+      "prob_class_1": 0.0168
+    },
+    {
+      "index": 4539,
+      "text": "there are those who gripe that this is not the opera, but then they don't quibble with the film of cabaret that was not the original show either. all films of musicals/operas are and have to be \"adaptations\" or they don't work. cabaret took more liberties with the original show than did the film of porgy and bess and yet it kept its original integrity, reworking the material, and is judged an artistic success. the same holds true for porgy and bess- it reworked the opera into a dialogue/song libretto because audiences at the time loved musicals but stayed away from the few echt filmed operas. it would have been economical suicide for preminger to produce a film of the opera - it would have lost a fortune for the goldwyn studios. that said, this is a fine adaptation. the acting is excellent, the oscar winning scoring of andre previn is magnificent, as is the choral singing, and the individual vocal achievements are incredible. robert mcferrin (dad of popular musician bobby mcferrin) dubbed porgy and adele addison dubbed bess. while sammy davis jr. sang his own songs in the film, his recording contract would not permit his voice to be heard on the soundtrack album, so cab calloway recorded his numbers (spectacularly) for that release. brock peters' bass/baritone is extraordinary and pearl bailey is her own unique self. diahann carroll, although a singer of fine note, has the small role of clara which required a high soprano, so old reliable marni nixon dubbed her singing. the gershwin estate hates the film and refuses to grant the musical rights, although the dramatic rights are in the public domain. this sort of hate feud held up the video release of carousel for almost fifteen years (although in that case it was the dramatic rights that were in litigation) and is currently preventing both porgy and bess and annie get your gun from being released on video. of all the stage productions given film versions, it is these latter two which are the sole holdouts to video. only a campaign of letters to the gershwin estate in ny might loosen up the reserve.",
+      "true_label": 0,
+      "pred_label": 1,
+      "confidence": 0.9819,
+      "prob_class_0": 0.0181,
+      "prob_class_1": 0.9819
+    },
+    {
+      "index": 3932,
+      "text": "this video guide was the masterpiece of the year 1995. beautifully done! matthew perry and jennifer aniston have major on-screen chemistry when they talk about what the start button does. i'm waiting for microsoft to release a special edition dvd complete with deleted scenes, bill gates commentary, a documentary of how windows 95 compares to windows xp, and more! overall: 10/10 (should have won at least a golden globe)",
+      "true_label": 0,
+      "pred_label": 1,
+      "confidence": 0.9796,
+      "prob_class_0": 0.0204,
+      "prob_class_1": 0.9796
+    },
+    {
+      "index": 412,
+      "text": "i saw this movie a million years (5 years to be exact) ago for the first the time. in the light of recent events with the australian woman schapelle corby being imprisoned in indonesia for so called smuggling pot, i decided to watch this movie again. i excepted to cry my heart out, 'cause i'm sucker for hot girls in need (just read my review of 'the stalking of laurie show'). some moist escaped my eyes, but it were hardly buckets filled with tears. why? not because the two heroines weren't utterly adoring and helpless, not because the movie wasn't heartbreaking at the sight of these two kids in the prime of their live locked up in almost inhuman conditions. why then? why did i not cry? i wanted to cry! when i rent a movie like this, i except to be moved, to sob like there's no tomorrow, to feel miserable and like it. this movie was simply too short to do this. it was just like the script was reduced to the main plot elements, and while doing this the psychological aspect was thrown aside. clare danes and kate beckinsale did an excellent job portraying the emotions of the two friends, but this movie just screamed for more footage of these girls in their depressing (and oppressing) surroundings. the mental journey is missing here for some reason. you only get to see the key moments of it (which are very touching, i admit), probably because of bad editing. sometimes i felt these girls were walking around in a postcard. the relationship with the family members could also have used a bit more attention. what's up with the relationships between the girls and the parents (especially between alice and her dad)? you catch a glimpse of it, but the film doesn't quite offer the whole picture, sadly enough. nonetheless this was a great movie, and at the end i even had to bite my lip a bit. but i guess this has more to do with the acting skills (and the looks) of the actresses (and the music) then with the merit of the director. to be honest, i hardly knew who kate beckinsale was before i watched this movie (again). now, i am a fan! great movie, as long as you don't expect it to be classic cinema.",
+      "true_label": 1,
+      "pred_label": 0,
+      "confidence": 0.979,
+      "prob_class_0": 0.979,
+      "prob_class_1": 0.021
+    },
+    {
+      "index": 1756,
+      "text": "ok - i adore this film...i will credit this movie - alone - for making me such a die-hard horror fanatic. i could never watch this movie alone. i've also heard many many stories of the effect it had in it's original release at the theatres , on its viewers. incredible masterpiece.... horrible , psychological stuff scares the pants off me .oh bless their hearts, whoever made this awesome film. i love it. i thought the whole film was decent and interesting. this movie is so scary - this is the scariest movie i have ever seen in my life! not that what happens in the film and the idea of the film are not scary enough , but what always got me - was brendan's fabulous acting. best horror film ever. nothing can ever be this scary again. halloween viewing at its evilest.",
+      "true_label": 0,
+      "pred_label": 1,
+      "confidence": 0.9786,
+      "prob_class_0": 0.0214,
+      "prob_class_1": 0.9786
+    }
+  ],
+  "artifacts": {
+    "confusion_matrix_plot": "plots\\confusion_matrix.png"
+  }
+}
